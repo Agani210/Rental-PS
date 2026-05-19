@@ -15,7 +15,27 @@ import Sessions from "@/pages/Sessions";
 import Receipt from "@/pages/Receipt";
 import { AppLayout } from "@/components/layout/AppLayout";
 
-const queryClient = new QueryClient();
+function isUnauthorized(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    (error as { status: number }).status === 401
+  );
+}
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    mutations: {
+      onError: (error) => {
+        if (isUnauthorized(error)) {
+          localStorage.removeItem("auth_token");
+          window.location.href = "/login";
+        }
+      },
+    },
+  },
+});
 
 function Router() {
   return (

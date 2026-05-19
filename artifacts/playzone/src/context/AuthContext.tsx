@@ -1,6 +1,5 @@
 import { createContext, useContext, ReactNode } from "react";
 import { Employee, useGetMe, useLogout } from "@workspace/api-client-react";
-import { useLocation } from "wouter";
 
 interface AuthContextType {
   user: Employee | null;
@@ -10,17 +9,28 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function clearToken() {
+  localStorage.removeItem("auth_token");
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [, setLocation] = useLocation();
+  const hasToken = Boolean(localStorage.getItem("auth_token"));
+
   const { data: user, isLoading } = useGetMe({
     query: {
+      enabled: hasToken,
       retry: false,
+      onError: () => {
+        clearToken();
+        window.location.href = "/login";
+      },
     },
   });
 
   const logoutMutation = useLogout({
     mutation: {
       onSuccess: () => {
+        clearToken();
         window.location.href = "/login";
       },
     },
@@ -30,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         user: user || null,
-        isLoading,
+        isLoading: hasToken ? isLoading : false,
         logout: () => logoutMutation.mutate(),
       }}
     >
