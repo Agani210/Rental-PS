@@ -42,14 +42,22 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
-      <div className="w-full max-w-md">
+    <div
+      className="min-h-screen flex items-center justify-center p-6 relative"
+      style={{
+        backgroundImage: "url('/spawn-arena-bg.png')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+      }}
+    >
+      {/* Dark overlay */}
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+
+      <div className="w-full max-w-md relative z-10">
         {/* Logo */}
         <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-primary/10 border border-primary/30 mb-4">
-            <Gamepad2 className="w-8 h-8 text-primary" />
-          </div>
-          <h1 className="text-3xl font-bold text-primary tracking-widest uppercase">SPAWN ARENA</h1>
+          <h1 className="text-3xl font-bold text-primary tracking-widest uppercase drop-shadow-lg">SPAWN ARENA</h1>
           <p className="text-muted-foreground mt-2 text-sm">Sistem Manajemen Rental PS</p>
         </div>
 
