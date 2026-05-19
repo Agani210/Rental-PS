@@ -23,7 +23,7 @@ export function Sidebar() {
             <div className="w-8 h-8 rounded bg-primary text-background flex items-center justify-center">
               <PlayCircle className="w-5 h-5" />
             </div>
-            PlayZone
+            SPAWN ARENA
           </div>
         </Link>
       </div>

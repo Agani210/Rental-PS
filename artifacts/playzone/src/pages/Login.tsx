@@ -49,7 +49,7 @@ export default function Login() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-primary/10 border border-primary/30 mb-4">
             <Gamepad2 className="w-8 h-8 text-primary" />
           </div>
-          <h1 className="text-3xl font-bold text-primary tracking-widest uppercase">PlayZone</h1>
+          <h1 className="text-3xl font-bold text-primary tracking-widest uppercase">SPAWN ARENA</h1>
           <p className="text-muted-foreground mt-2 text-sm">Sistem Manajemen Rental PS</p>
         </div>
 

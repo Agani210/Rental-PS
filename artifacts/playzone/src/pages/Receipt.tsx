@@ -64,7 +64,7 @@ export default function Receipt() {
             <div className="w-8 h-8 rounded bg-primary flex items-center justify-center">
               <span className="text-background font-bold text-sm">PZ</span>
             </div>
-            <h1 className="text-2xl font-bold text-primary tracking-widest uppercase">PlayZone</h1>
+            <h1 className="text-2xl font-bold text-primary tracking-widest uppercase">SPAWN ARENA</h1>
           </div>
           <p className="text-muted-foreground text-sm">Rental PlayStation Center</p>
           <div className="mt-3 flex items-center justify-center gap-2 text-green-400">
@@ -123,7 +123,7 @@ export default function Receipt() {
 
         {/* Footer */}
         <div className="border-t border-card-border p-4 text-center text-xs text-muted-foreground">
-          <p>Terima kasih telah bermain di PlayZone!</p>
+          <p>Terima kasih telah bermain di SPAWN ARENA!</p>
           <p className="mt-1">Simpan struk ini sebagai bukti pembayaran</p>
         </div>
       </div>

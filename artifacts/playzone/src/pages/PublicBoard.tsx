@@ -170,7 +170,7 @@ export default function PublicBoard() {
             <span className="text-background font-bold text-lg">PZ</span>
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-primary tracking-widest uppercase">PlayZone</h1>
+            <h1 className="text-2xl font-bold text-primary tracking-widest uppercase">SPAWN ARENA</h1>
             <p className="text-muted-foreground text-xs tracking-wider">Rental PlayStation Center</p>
           </div>
         </div>
