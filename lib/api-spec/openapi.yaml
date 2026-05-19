@@ -977,6 +977,8 @@ components:
           type: ["integer", "null"]
         memberName:
           type: ["string", "null"]
+        memberBalance:
+          type: ["number", "null"]
         guestName:
           type: ["string", "null"]
         startTime:
@@ -998,7 +1000,7 @@ components:
       properties:
         paymentMethod:
           type: string
-          enum: [cash, transfer, card]
+          enum: [cash, transfer, card, saldo]
 
     SessionListResponse:
       type: object

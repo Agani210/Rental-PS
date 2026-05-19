@@ -87,9 +87,11 @@ router.get("/sessions/active", async (_req, res) => {
   const result = await Promise.all(activeSessions.map(async session => {
     const [unit] = await db.select().from(psUnitsTable).where(eq(psUnitsTable.id, session.psUnitId));
     let memberName = null;
+    let memberBalance = null;
     if (session.memberId) {
       const [member] = await db.select().from(membersTable).where(eq(membersTable.id, session.memberId));
       memberName = member?.name || null;
+      memberBalance = member ? Number(member.balance) : null;
     }
 
     const now = new Date();
@@ -113,6 +115,7 @@ router.get("/sessions/active", async (_req, res) => {
       psType: unit?.psType || "PS4",
       memberId: session.memberId,
       memberName,
+      memberBalance,
       guestName: session.guestName,
       startTime: session.startTime.toISOString(),
       elapsedMinutes,
@@ -198,6 +201,23 @@ router.post("/sessions/:id/end", async (req, res) => {
   const durationMinutes = actualDurationMinutes;
   const amount = Math.round((billingMinutes / 60) * hourlyRate);
 
+  // Validate & deduct balance if paying with saldo
+  if (parsed.data.paymentMethod === "saldo") {
+    if (!session.memberId) {
+      return res.status(400).json({ error: "Pembayaran saldo hanya untuk sesi member" });
+    }
+    const [member] = await db.select().from(membersTable).where(eq(membersTable.id, session.memberId));
+    if (!member) {
+      return res.status(404).json({ error: "Member tidak ditemukan" });
+    }
+    const currentBalance = Number(member.balance);
+    if (currentBalance < amount) {
+      return res.status(400).json({
+        error: `Saldo tidak mencukupi (saldo: Rp ${currentBalance.toLocaleString("id-ID")}, tagihan: Rp ${amount.toLocaleString("id-ID")})`,
+      });
+    }
+  }
+
   const [updated] = await db.update(sessionsTable).set({
     endTime: now,
     durationMinutes,
@@ -212,13 +232,15 @@ router.post("/sessions/:id/end", async (req, res) => {
     currentSessionId: null,
   }).where(eq(psUnitsTable.id, session.psUnitId));
 
-  // Update member stats
+  // Update member stats (and deduct balance if paying with saldo)
   if (session.memberId) {
     const [member] = await db.select().from(membersTable).where(eq(membersTable.id, session.memberId));
     if (member) {
+      const balanceDeduction = parsed.data.paymentMethod === "saldo" ? amount : 0;
       await db.update(membersTable).set({
         totalSessions: member.totalSessions + 1,
         totalSpent: String(Number(member.totalSpent) + amount),
+        balance: String(Number(member.balance) - balanceDeduction),
       }).where(eq(membersTable.id, session.memberId));
     }
   }

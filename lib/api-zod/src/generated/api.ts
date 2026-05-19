@@ -501,6 +501,7 @@ export const GetActiveSessionsResponseItem = zod.object({
   "psType": zod.string(),
   "memberId": zod.number().nullish(),
   "memberName": zod.string().nullish(),
+  "memberBalance": zod.number().nullish(),
   "guestName": zod.string().nullish(),
   "startTime": zod.string(),
   "elapsedMinutes": zod.number(),
@@ -546,7 +547,7 @@ export const EndSessionParams = zod.object({
 })
 
 export const EndSessionBody = zod.object({
-  "paymentMethod": zod.enum(['cash', 'transfer', 'card'])
+  "paymentMethod": zod.enum(['cash', 'transfer', 'card', 'saldo'])
 })
 
 export const EndSessionResponse = zod.object({

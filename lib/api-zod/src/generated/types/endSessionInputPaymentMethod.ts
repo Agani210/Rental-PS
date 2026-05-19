@@ -13,4 +13,5 @@ export const EndSessionInputPaymentMethod = {
   cash: 'cash',
   transfer: 'transfer',
   card: 'card',
+  saldo: 'saldo',
 } as const;

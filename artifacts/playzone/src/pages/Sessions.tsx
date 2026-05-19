@@ -55,7 +55,7 @@ const startSchema = z.object({
 type StartForm = z.infer<typeof startSchema>;
 
 const endSchema = z.object({
-  paymentMethod: z.enum(["cash", "transfer", "card"]),
+  paymentMethod: z.enum(["cash", "transfer", "card", "saldo"]),
 });
 type EndForm = z.infer<typeof endSchema>;
 
@@ -120,6 +120,12 @@ export default function Sessions() {
         setEndOpen(null);
         endForm.reset();
         setLocation(`/sessions/${data.sessionId}/receipt`);
+      },
+      onError: (err: unknown) => {
+        const msg = (err as { response?: { data?: { error?: string } }; message?: string })?.response?.data?.error
+          ?? (err as { message?: string })?.message
+          ?? "Terjadi kesalahan";
+        toast({ title: "Gagal mengakhiri sesi", description: msg, variant: "destructive" });
       },
     },
   });
@@ -198,7 +204,10 @@ export default function Sessions() {
                   <Button
                     size="sm"
                     variant="destructive"
-                    onClick={() => { setEndOpen(session.id); endForm.reset({ paymentMethod: "cash" }); }}
+                    onClick={() => {
+                      setEndOpen(session.id);
+                      endForm.reset({ paymentMethod: session.memberId ? "saldo" : "cash" });
+                    }}
                     data-testid={`button-end-session-${session.id}`}
                   >
                     <Square className="w-3.5 h-3.5 mr-1.5" />
@@ -366,20 +375,36 @@ export default function Sessions() {
           })()}
           <Form {...endForm}>
             <form onSubmit={endForm.handleSubmit(onEndSubmit)} className="space-y-4">
-              <FormField control={endForm.control} name="paymentMethod" render={({ field }) => (
+              <FormField control={endForm.control} name="paymentMethod" render={({ field }) => {
+                const activeSession = endOpen ? activeSessions?.find(s => s.id === endOpen) : null;
+                const memberBalance = activeSession?.memberBalance ?? null;
+                const currentBill = activeSession?.currentAmount ?? 0;
+                return (
                 <FormItem>
                   <FormLabel>Metode Pembayaran</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl><SelectTrigger data-testid="select-payment-method"><SelectValue /></SelectTrigger></FormControl>
                     <SelectContent>
+                      {memberBalance !== null && (
+                        <SelectItem value="saldo" disabled={memberBalance < currentBill}>
+                          Saldo Member ({formatRupiah(memberBalance)})
+                          {memberBalance < currentBill ? " — tidak mencukupi" : ""}
+                        </SelectItem>
+                      )}
                       <SelectItem value="cash">Tunai</SelectItem>
                       <SelectItem value="transfer">Transfer Bank</SelectItem>
                       <SelectItem value="card">Kartu</SelectItem>
                     </SelectContent>
                   </Select>
+                  {memberBalance !== null && field.value === "saldo" && (
+                    <p className="text-xs text-muted-foreground">
+                      Saldo setelah bayar: {formatRupiah(memberBalance - currentBill)}
+                    </p>
+                  )}
                   <FormMessage />
                 </FormItem>
-              )} />
+                );
+              }} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setEndOpen(null)}>Batal</Button>
                 <Button type="submit" disabled={endMutation.isPending} data-testid="button-confirm-end">
