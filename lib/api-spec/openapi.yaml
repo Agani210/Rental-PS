@@ -205,6 +205,81 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /members/{id}/toggle-status:
+    post:
+      operationId: toggleMemberStatus
+      tags: [members]
+      summary: Activate or deactivate a member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Status toggled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /members/{id}/top-up:
+    post:
+      operationId: topUpMemberBalance
+      tags: [members]
+      summary: Add balance to a member account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopUpInput"
+      responses:
+        "200":
+          description: Balance topped up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /members/register:
+    post:
+      operationId: registerMember
+      tags: [members]
+      summary: Public member registration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberInput"
+      responses:
+        "201":
+          description: Member registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+
   /members/rfid/{rfidCode}:
     get:
       operationId: getMemberByRfid
@@ -640,7 +715,7 @@ components:
 
     Member:
       type: object
-      required: [id, name, phone, membershipType, rfidCode, createdAt]
+      required: [id, name, phone, membershipType, rfidCode, isActive, createdAt]
       properties:
         id:
           type: integer
@@ -661,7 +736,19 @@ components:
           type: integer
         totalSpent:
           type: number
+        isActive:
+          type: boolean
         createdAt:
+          type: string
+
+    TopUpInput:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          minimum: 1000
+        note:
           type: string
 
     MemberInput:

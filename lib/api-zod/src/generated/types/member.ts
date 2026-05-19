@@ -19,5 +19,6 @@ export interface Member {
   balance?: number;
   totalSessions?: number;
   totalSpent?: number;
+  isActive: boolean;
   createdAt: string;
 }

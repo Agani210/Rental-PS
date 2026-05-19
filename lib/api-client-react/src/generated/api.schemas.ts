@@ -65,7 +65,14 @@ export interface Member {
   balance?: number;
   totalSessions?: number;
   totalSpent?: number;
+  isActive: boolean;
   createdAt: string;
+}
+
+export interface TopUpInput {
+  /** @minimum 1000 */
+  amount: number;
+  note?: string;
 }
 
 export type MemberInputMembershipType = typeof MemberInputMembershipType[keyof typeof MemberInputMembershipType];

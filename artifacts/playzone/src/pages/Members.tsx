@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { useListMembers, getListMembersQueryKey, useCreateMember, useUpdateMember, useDeleteMember } from "@workspace/api-client-react";
+import {
+  useListMembers, getListMembersQueryKey,
+  useCreateMember, useUpdateMember, useDeleteMember,
+  useToggleMemberStatus, useTopUpMemberBalance,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Edit2, Trash2, CreditCard, Loader2 } from "lucide-react";
+import { Plus, Search, Edit2, Trash2, CreditCard, Loader2, Wallet, Power, PowerOff } from "lucide-react";
 
 const memberSchema = z.object({
   name: z.string().min(1, "Nama wajib diisi"),
@@ -24,11 +28,18 @@ const memberSchema = z.object({
 });
 type MemberForm = z.infer<typeof memberSchema>;
 
+const topUpSchema = z.object({
+  amount: z.coerce.number().min(1000, "Minimal Rp 1.000"),
+});
+type TopUpForm = z.infer<typeof topUpSchema>;
+
 const MEMBERSHIP_COLORS: Record<string, string> = {
   regular: "text-blue-400 border-blue-400/30 bg-blue-400/10",
   premium: "text-purple-400 border-purple-400/30 bg-purple-400/10",
   vip: "text-yellow-400 border-yellow-400/30 bg-yellow-400/10",
 };
+
+const PRESET_AMOUNTS = [10000, 20000, 50000, 100000, 200000, 500000];
 
 export default function Members() {
   const qc = useQueryClient();
@@ -38,6 +49,7 @@ export default function Members() {
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [topUpId, setTopUpId] = useState<number | null>(null);
 
   const { data, isLoading } = useListMembers(
     { search: search || undefined, page, limit: 15 },
@@ -49,35 +61,45 @@ export default function Members() {
     defaultValues: { name: "", phone: "", email: "", rfidCode: "", membershipType: "regular" },
   });
 
+  const topUpForm = useForm<TopUpForm>({
+    resolver: zodResolver(topUpSchema),
+    defaultValues: { amount: 0 },
+  });
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: getListMembersQueryKey() });
+
   const createMutation = useCreateMember({
-    mutation: {
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: getListMembersQueryKey() });
-        toast({ title: "Member berhasil ditambahkan" });
-        setOpen(false);
-        form.reset();
-      },
-    },
+    mutation: { onSuccess: () => { invalidate(); toast({ title: "Member berhasil ditambahkan" }); setOpen(false); form.reset(); } },
   });
 
   const updateMutation = useUpdateMember({
+    mutation: { onSuccess: () => { invalidate(); toast({ title: "Member berhasil diperbarui" }); setOpen(false); setEditId(null); form.reset(); } },
+  });
+
+  const deleteMutation = useDeleteMember({
+    mutation: { onSuccess: () => { invalidate(); toast({ title: "Member berhasil dihapus" }); setDeleteId(null); } },
+  });
+
+  const toggleMutation = useToggleMemberStatus({
     mutation: {
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: getListMembersQueryKey() });
-        toast({ title: "Member berhasil diperbarui" });
-        setOpen(false);
-        setEditId(null);
-        form.reset();
+      onSuccess: (m) => {
+        invalidate();
+        toast({ title: `Member ${m.isActive ? "diaktifkan" : "dinonaktifkan"}` });
       },
     },
   });
 
-  const deleteMutation = useDeleteMember({
+  const topUpMutation = useTopUpMemberBalance({
     mutation: {
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: getListMembersQueryKey() });
-        toast({ title: "Member berhasil dihapus" });
-        setDeleteId(null);
+      onSuccess: (m) => {
+        invalidate();
+        toast({ title: `Saldo berhasil ditambah. Saldo: ${formatRupiah(m.balance as unknown as number)}` });
+        setTopUpId(null);
+        topUpForm.reset();
+      },
+      onError: (err: unknown) => {
+        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        toast({ title: "Top up gagal", description: msg, variant: "destructive" });
       },
     },
   });
@@ -86,10 +108,8 @@ export default function Members() {
     if (member) {
       setEditId(member.id);
       form.reset({
-        name: member.name,
-        phone: member.phone,
-        email: member.email || "",
-        rfidCode: member.rfidCode || "",
+        name: member.name, phone: member.phone,
+        email: member.email || "", rfidCode: member.rfidCode || "",
         membershipType: member.membershipType as "regular" | "premium" | "vip",
       });
     } else {
@@ -100,23 +120,20 @@ export default function Members() {
   }
 
   function onSubmit(values: MemberForm) {
-    const payload = {
-      name: values.name,
-      phone: values.phone,
-      email: values.email || undefined,
-      rfidCode: values.rfidCode || undefined,
-      membershipType: values.membershipType,
-    };
-    if (editId) {
-      updateMutation.mutate({ id: editId, data: payload });
-    } else {
-      createMutation.mutate({ data: payload });
-    }
+    const payload = { name: values.name, phone: values.phone, email: values.email || undefined, rfidCode: values.rfidCode || undefined, membershipType: values.membershipType };
+    if (editId) updateMutation.mutate({ id: editId, data: payload });
+    else createMutation.mutate({ data: payload });
+  }
+
+  function onTopUp(values: TopUpForm) {
+    if (!topUpId) return;
+    topUpMutation.mutate({ id: topUpId, data: { amount: values.amount } });
   }
 
   const members = data?.data || [];
   const total = data?.total || 0;
   const totalPages = Math.ceil(total / 15);
+  const topUpTarget = members.find(m => m.id === topUpId);
 
   return (
     <div className="space-y-6">
@@ -144,63 +161,93 @@ export default function Members() {
 
       <div className="bg-card border border-card-border rounded-xl overflow-hidden">
         {isLoading ? (
-          <div className="p-4 space-y-3">
-            {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-16" />)}
-          </div>
+          <div className="p-4 space-y-3">{[...Array(6)].map((_, i) => <Skeleton key={i} className="h-16" />)}</div>
         ) : members.length === 0 ? (
           <div className="p-12 text-center text-muted-foreground">Belum ada member ditemukan</div>
         ) : (
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-card-border text-xs text-muted-foreground uppercase tracking-wider">
-                <th className="text-left p-4">Member</th>
-                <th className="text-left p-4">Kontak</th>
-                <th className="text-left p-4">RFID</th>
-                <th className="text-left p-4">Tipe</th>
-                <th className="text-right p-4">Total Sesi</th>
-                <th className="text-right p-4">Total Pengeluaran</th>
-                <th className="text-center p-4">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map(m => (
-                <tr key={m.id} className="border-b border-card-border last:border-0 hover:bg-accent/30 transition-colors" data-testid={`member-row-${m.id}`}>
-                  <td className="p-4">
-                    <div className="font-medium text-foreground">{m.name}</div>
-                    <div className="text-xs text-muted-foreground">{m.email || "-"}</div>
-                  </td>
-                  <td className="p-4 text-sm text-foreground">{m.phone}</td>
-                  <td className="p-4">
-                    {m.rfidCode ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-primary border border-primary/30 bg-primary/10 px-2 py-1 rounded font-mono">
-                        <CreditCard className="w-3 h-3" />
-                        {m.rfidCode}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground text-xs">Belum terdaftar</span>
-                    )}
-                  </td>
-                  <td className="p-4">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize ${MEMBERSHIP_COLORS[m.membershipType]}`}>
-                      {m.membershipType}
-                    </span>
-                  </td>
-                  <td className="p-4 text-right text-foreground">{m.totalSessions}</td>
-                  <td className="p-4 text-right font-semibold text-foreground">{formatRupiah(m.totalSpent || 0)}</td>
-                  <td className="p-4">
-                    <div className="flex items-center justify-center gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => handleOpen(m)} data-testid={`button-edit-member-${m.id}`}>
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setDeleteId(m.id)} data-testid={`button-delete-member-${m.id}`}>
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-card-border text-xs text-muted-foreground uppercase tracking-wider">
+                  <th className="text-left p-4">Member</th>
+                  <th className="text-left p-4">RFID</th>
+                  <th className="text-left p-4">Tipe</th>
+                  <th className="text-right p-4">Saldo</th>
+                  <th className="text-right p-4">Sesi</th>
+                  <th className="text-center p-4">Status</th>
+                  <th className="text-center p-4">Aksi</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {members.map(m => (
+                  <tr key={m.id} className="border-b border-card-border last:border-0 hover:bg-accent/20 transition-colors" data-testid={`member-row-${m.id}`}>
+                    <td className="p-4">
+                      <div className="font-medium text-foreground">{m.name}</div>
+                      <div className="text-xs text-muted-foreground">{m.phone}</div>
+                    </td>
+                    <td className="p-4">
+                      {m.rfidCode ? (
+                        <span className="inline-flex items-center gap-1 text-xs text-primary border border-primary/30 bg-primary/10 px-2 py-1 rounded font-mono">
+                          <CreditCard className="w-3 h-3" />{m.rfidCode}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize ${MEMBERSHIP_COLORS[m.membershipType]}`}>
+                        {m.membershipType}
+                      </span>
+                    </td>
+                    <td className="p-4 text-right font-mono font-semibold text-foreground">
+                      {formatRupiah(m.balance as unknown as number)}
+                    </td>
+                    <td className="p-4 text-right text-foreground">{m.totalSessions}</td>
+                    <td className="p-4 text-center">
+                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${
+                        m.isActive
+                          ? "text-green-400 border-green-400/30 bg-green-400/10"
+                          : "text-red-400 border-red-400/30 bg-red-400/10"
+                      }`}>
+                        {m.isActive ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </td>
+                    <td className="p-4">
+                      <div className="flex items-center justify-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-primary hover:text-primary h-7 px-2"
+                          onClick={() => { setTopUpId(m.id); topUpForm.reset({ amount: 0 }); }}
+                          title="Top Up Saldo"
+                          data-testid={`button-topup-${m.id}`}
+                        >
+                          <Wallet className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className={`h-7 px-2 ${m.isActive ? "text-red-400 hover:text-red-300" : "text-green-400 hover:text-green-300"}`}
+                          onClick={() => toggleMutation.mutate({ id: m.id })}
+                          disabled={toggleMutation.isPending}
+                          title={m.isActive ? "Nonaktifkan" : "Aktifkan"}
+                          data-testid={`button-toggle-${m.id}`}
+                        >
+                          {m.isActive ? <PowerOff className="w-3.5 h-3.5" /> : <Power className="w-3.5 h-3.5" />}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => handleOpen(m)} title="Edit" data-testid={`button-edit-member-${m.id}`}>
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive h-7 px-2" onClick={() => setDeleteId(m.id)} data-testid={`button-delete-member-${m.id}`}>
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
@@ -212,6 +259,7 @@ export default function Members() {
         </div>
       )}
 
+      {/* Add/Edit Member Dialog */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="bg-card border-card-border">
           <DialogHeader>
@@ -266,6 +314,48 @@ export default function Members() {
         </DialogContent>
       </Dialog>
 
+      {/* Top Up Dialog */}
+      <Dialog open={!!topUpId} onOpenChange={() => { setTopUpId(null); topUpForm.reset(); }}>
+        <DialogContent className="bg-card border-card-border">
+          <DialogHeader>
+            <DialogTitle>Top Up Saldo Member</DialogTitle>
+          </DialogHeader>
+          {topUpTarget && (
+            <div className="p-3 bg-accent/30 rounded-lg text-sm space-y-1 mb-2">
+              <div className="flex justify-between"><span className="text-muted-foreground">Member:</span><span className="text-foreground font-medium">{topUpTarget.name}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Saldo saat ini:</span><span className="text-primary font-bold">{formatRupiah(topUpTarget.balance as unknown as number)}</span></div>
+            </div>
+          )}
+          <div className="grid grid-cols-3 gap-2 mb-2">
+            {PRESET_AMOUNTS.map(amt => (
+              <Button key={amt} type="button" variant="outline" size="sm" className="text-xs" onClick={() => topUpForm.setValue("amount", amt)}>
+                {formatRupiah(amt)}
+              </Button>
+            ))}
+          </div>
+          <Form {...topUpForm}>
+            <form onSubmit={topUpForm.handleSubmit(onTopUp)} className="space-y-4">
+              <FormField control={topUpForm.control} name="amount" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Nominal Top Up (Rp)</FormLabel>
+                  <FormControl><Input {...field} type="number" min={1000} step={1000} data-testid="input-topup-amount" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => { setTopUpId(null); topUpForm.reset(); }}>Batal</Button>
+                <Button type="submit" disabled={topUpMutation.isPending} data-testid="button-confirm-topup">
+                  {topUpMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  <Wallet className="w-4 h-4 mr-2" />
+                  Top Up Saldo
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Dialog */}
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <AlertDialogContent className="bg-card border-card-border">
           <AlertDialogHeader>

@@ -80,6 +80,7 @@ export const ListMembersResponse = zod.object({
   "balance": zod.number().optional(),
   "totalSessions": zod.number().optional(),
   "totalSpent": zod.number().optional(),
+  "isActive": zod.boolean(),
   "createdAt": zod.string()
 })),
   "total": zod.number(),
@@ -117,6 +118,7 @@ export const GetMemberResponse = zod.object({
   "balance": zod.number().optional(),
   "totalSessions": zod.number().optional(),
   "totalSpent": zod.number().optional(),
+  "isActive": zod.boolean(),
   "createdAt": zod.string()
 })
 
@@ -147,6 +149,7 @@ export const UpdateMemberResponse = zod.object({
   "balance": zod.number().optional(),
   "totalSessions": zod.number().optional(),
   "totalSpent": zod.number().optional(),
+  "isActive": zod.boolean(),
   "createdAt": zod.string()
 })
 
@@ -161,6 +164,71 @@ export const DeleteMemberParams = zod.object({
 export const DeleteMemberResponse = zod.object({
   "success": zod.boolean(),
   "message": zod.string().optional()
+})
+
+
+/**
+ * @summary Activate or deactivate a member
+ */
+export const ToggleMemberStatusParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ToggleMemberStatusResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullish(),
+  "rfidCode": zod.string().nullable(),
+  "membershipType": zod.enum(['regular', 'premium', 'vip']),
+  "balance": zod.number().optional(),
+  "totalSessions": zod.number().optional(),
+  "totalSpent": zod.number().optional(),
+  "isActive": zod.boolean(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Add balance to a member account
+ */
+export const TopUpMemberBalanceParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const topUpMemberBalanceBodyAmountMin = 1000;
+
+
+
+export const TopUpMemberBalanceBody = zod.object({
+  "amount": zod.number().min(topUpMemberBalanceBodyAmountMin),
+  "note": zod.string().optional()
+})
+
+export const TopUpMemberBalanceResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullish(),
+  "rfidCode": zod.string().nullable(),
+  "membershipType": zod.enum(['regular', 'premium', 'vip']),
+  "balance": zod.number().optional(),
+  "totalSessions": zod.number().optional(),
+  "totalSpent": zod.number().optional(),
+  "isActive": zod.boolean(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Public member registration
+ */
+export const RegisterMemberBody = zod.object({
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().optional(),
+  "rfidCode": zod.string().optional(),
+  "membershipType": zod.enum(['regular', 'premium', 'vip'])
 })
 
 
@@ -181,6 +249,7 @@ export const GetMemberByRfidResponse = zod.object({
   "balance": zod.number().optional(),
   "totalSessions": zod.number().optional(),
   "totalSpent": zod.number().optional(),
+  "isActive": zod.boolean(),
   "createdAt": zod.string()
 })
 

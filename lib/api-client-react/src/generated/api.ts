@@ -45,7 +45,8 @@ import type {
   Session,
   SessionInput,
   SessionListResponse,
-  SuccessResponse
+  SuccessResponse,
+  TopUpInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -727,6 +728,219 @@ export const useDeleteMember = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteMemberMutationOptions(options));
+    }
+
+export const getToggleMemberStatusUrl = (id: number,) => {
+
+
+
+
+  return `/api/members/${id}/toggle-status`
+}
+
+/**
+ * @summary Activate or deactivate a member
+ */
+export const toggleMemberStatus = async (id: number, options?: RequestInit): Promise<Member> => {
+
+  return customFetch<Member>(getToggleMemberStatusUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getToggleMemberStatusMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toggleMemberStatus>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof toggleMemberStatus>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['toggleMemberStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof toggleMemberStatus>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  toggleMemberStatus(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ToggleMemberStatusMutationResult = NonNullable<Awaited<ReturnType<typeof toggleMemberStatus>>>
+
+    export type ToggleMemberStatusMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Activate or deactivate a member
+ */
+export const useToggleMemberStatus = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toggleMemberStatus>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof toggleMemberStatus>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getToggleMemberStatusMutationOptions(options));
+    }
+
+export const getTopUpMemberBalanceUrl = (id: number,) => {
+
+
+
+
+  return `/api/members/${id}/top-up`
+}
+
+/**
+ * @summary Add balance to a member account
+ */
+export const topUpMemberBalance = async (id: number,
+    topUpInput: TopUpInput, options?: RequestInit): Promise<Member> => {
+
+  return customFetch<Member>(getTopUpMemberBalanceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      topUpInput,)
+  }
+);}
+
+
+
+
+export const getTopUpMemberBalanceMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof topUpMemberBalance>>, TError,{id: number;data: BodyType<TopUpInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof topUpMemberBalance>>, TError,{id: number;data: BodyType<TopUpInput>}, TContext> => {
+
+const mutationKey = ['topUpMemberBalance'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof topUpMemberBalance>>, {id: number;data: BodyType<TopUpInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  topUpMemberBalance(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TopUpMemberBalanceMutationResult = NonNullable<Awaited<ReturnType<typeof topUpMemberBalance>>>
+    export type TopUpMemberBalanceMutationBody = BodyType<TopUpInput>
+    export type TopUpMemberBalanceMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Add balance to a member account
+ */
+export const useTopUpMemberBalance = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof topUpMemberBalance>>, TError,{id: number;data: BodyType<TopUpInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof topUpMemberBalance>>,
+        TError,
+        {id: number;data: BodyType<TopUpInput>},
+        TContext
+      > => {
+      return useMutation(getTopUpMemberBalanceMutationOptions(options));
+    }
+
+export const getRegisterMemberUrl = () => {
+
+
+
+
+  return `/api/members/register`
+}
+
+/**
+ * @summary Public member registration
+ */
+export const registerMember = async (memberInput: MemberInput, options?: RequestInit): Promise<Member> => {
+
+  return customFetch<Member>(getRegisterMemberUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      memberInput,)
+  }
+);}
+
+
+
+
+export const getRegisterMemberMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerMember>>, TError,{data: BodyType<MemberInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerMember>>, TError,{data: BodyType<MemberInput>}, TContext> => {
+
+const mutationKey = ['registerMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerMember>>, {data: BodyType<MemberInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerMember(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterMemberMutationResult = NonNullable<Awaited<ReturnType<typeof registerMember>>>
+    export type RegisterMemberMutationBody = BodyType<MemberInput>
+    export type RegisterMemberMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Public member registration
+ */
+export const useRegisterMember = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerMember>>, TError,{data: BodyType<MemberInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof registerMember>>,
+        TError,
+        {data: BodyType<MemberInput>},
+        TContext
+      > => {
+      return useMutation(getRegisterMemberMutationOptions(options));
     }
 
 export const getGetMemberByRfidUrl = (rfidCode: string,) => {
