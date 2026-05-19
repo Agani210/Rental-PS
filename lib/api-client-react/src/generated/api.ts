@@ -872,6 +872,63 @@ export const useTopUpMemberBalance = <TError = ErrorType<ErrorResponse>,
       return useMutation(getTopUpMemberBalanceMutationOptions(options));
     }
 
+export const getGetTopupHistoryUrl = (id: number) => {
+  return `/api/members/${id}/topup-history`
+}
+
+export const getTopupHistory = async (id: number, options?: RequestInit): Promise<import('./api.schemas').TopupHistoryListResponse> => {
+  return customFetch<import('./api.schemas').TopupHistoryListResponse>(getGetTopupHistoryUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+}
+
+export const getGetTopupHistoryQueryKey = (id: number) => [`/api/members/${id}/topup-history`] as const;
+
+export const useGetTopupHistory = <TError = ErrorType<unknown>>(
+  id: number,
+  options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof getTopupHistory>>, TError, Awaited<ReturnType<typeof getTopupHistory>>, ReturnType<typeof getGetTopupHistoryQueryKey>>, request?: SecondParameter<typeof customFetch> }
+): UseQueryResult<Awaited<ReturnType<typeof getTopupHistory>>, TError> => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetTopupHistoryQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTopupHistory>>> = () => getTopupHistory(id, requestOptions);
+  return useQuery({ queryKey, queryFn, enabled: !!id, ...queryOptions });
+}
+
+export const getAddBonusUrl = (id: number) => {
+  return `/api/members/${id}/add-bonus`
+}
+
+export const addMemberBonus = async (id: number, addBonusInput: import('./api.schemas').AddBonusInput, options?: RequestInit): Promise<import('./api.schemas').Member> => {
+  return customFetch<import('./api.schemas').Member>(getAddBonusUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(addBonusInput),
+  });
+}
+
+export const getAddMemberBonusMutationOptions = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof addMemberBonus>>, TError, { id: number; data: import('./api.schemas').AddBonusInput }, TContext>, request?: SecondParameter<typeof customFetch> }
+): UseMutationOptions<Awaited<ReturnType<typeof addMemberBonus>>, TError, { id: number; data: import('./api.schemas').AddBonusInput }, TContext> => {
+  const mutationKey = ['addMemberBonus'];
+  const { mutation: mutationOptions, request: requestOptions } = options ?
+    options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof addMemberBonus>>, { id: number; data: import('./api.schemas').AddBonusInput }> = (props) => {
+    const { id, data } = props ?? {};
+    return addMemberBonus(id, data, requestOptions);
+  };
+  return { mutationFn, ...mutationOptions };
+}
+
+export const useAddMemberBonus = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof addMemberBonus>>, TError, { id: number; data: import('./api.schemas').AddBonusInput }, TContext>, request?: SecondParameter<typeof customFetch> }
+): UseMutationResult<Awaited<ReturnType<typeof addMemberBonus>>, TError, { id: number; data: import('./api.schemas').AddBonusInput }, TContext> => {
+  return useMutation(getAddMemberBonusMutationOptions(options));
+}
+
 export const getRegisterMemberUrl = () => {
 
 

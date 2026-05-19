@@ -3,6 +3,7 @@ import {
   useListMembers, getListMembersQueryKey,
   useCreateMember, useUpdateMember, useDeleteMember,
   useToggleMemberStatus, useTopUpMemberBalance,
+  useGetTopupHistory, useAddMemberBonus,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -17,7 +18,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Edit2, Trash2, CreditCard, Loader2, Wallet, Power, PowerOff } from "lucide-react";
+import { Plus, Search, Edit2, Trash2, CreditCard, Loader2, Wallet, Power, PowerOff, Gift, History, ChevronRight } from "lucide-react";
+
+const BONUS_MILESTONE = 50000;
+const BONUS_PER_MILESTONE = 5000;
+
+function calcBonusPreview(currentTotalTopUp: number, amount: number) {
+  const prev = Math.floor(currentTotalTopUp / BONUS_MILESTONE);
+  const next = Math.floor((currentTotalTopUp + amount) / BONUS_MILESTONE);
+  return (next - prev) * BONUS_PER_MILESTONE;
+}
+
+function nextMilestoneInfo(currentTotalTopUp: number) {
+  const nextMilestone = (Math.floor(currentTotalTopUp / BONUS_MILESTONE) + 1) * BONUS_MILESTONE;
+  const remaining = nextMilestone - currentTotalTopUp;
+  return { nextMilestone, remaining };
+}
 
 const memberSchema = z.object({
   name: z.string().min(1, "Nama wajib diisi"),
@@ -33,6 +49,12 @@ const topUpSchema = z.object({
 });
 type TopUpForm = z.infer<typeof topUpSchema>;
 
+const bonusSchema = z.object({
+  amount: z.coerce.number().min(1, "Minimal Rp 1"),
+  note: z.string().optional(),
+});
+type BonusForm = z.infer<typeof bonusSchema>;
+
 const MEMBERSHIP_COLORS: Record<string, string> = {
   regular: "text-blue-400 border-blue-400/30 bg-blue-400/10",
   premium: "text-purple-400 border-purple-400/30 bg-purple-400/10",
@@ -40,6 +62,12 @@ const MEMBERSHIP_COLORS: Record<string, string> = {
 };
 
 const PRESET_AMOUNTS = [10000, 20000, 50000, 100000, 200000, 500000];
+
+const TYPE_LABEL: Record<string, { label: string; color: string }> = {
+  topup: { label: "Top Up", color: "text-green-400 bg-green-400/10 border-green-400/30" },
+  manual_bonus: { label: "Bonus Manual", color: "text-yellow-400 bg-yellow-400/10 border-yellow-400/30" },
+  bonus: { label: "Bonus Otomatis", color: "text-purple-400 bg-purple-400/10 border-purple-400/30" },
+};
 
 export default function Members() {
   const qc = useQueryClient();
@@ -50,10 +78,18 @@ export default function Members() {
   const [editId, setEditId] = useState<number | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [topUpId, setTopUpId] = useState<number | null>(null);
+  const [bonusId, setBonusId] = useState<number | null>(null);
+  const [historyId, setHistoryId] = useState<number | null>(null);
+  const [topUpAmount, setTopUpAmount] = useState(0);
 
   const { data, isLoading } = useListMembers(
     { search: search || undefined, page, limit: 15 },
     { query: { queryKey: getListMembersQueryKey({ search: search || undefined, page, limit: 15 }) } }
+  );
+
+  const { data: historyData, isLoading: historyLoading } = useGetTopupHistory(
+    historyId ?? 0,
+    { query: { enabled: !!historyId } }
   );
 
   const form = useForm<MemberForm>({
@@ -64,6 +100,11 @@ export default function Members() {
   const topUpForm = useForm<TopUpForm>({
     resolver: zodResolver(topUpSchema),
     defaultValues: { amount: 0 },
+  });
+
+  const bonusForm = useForm<BonusForm>({
+    resolver: zodResolver(bonusSchema),
+    defaultValues: { amount: 0, note: "" },
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: getListMembersQueryKey() });
@@ -91,15 +132,33 @@ export default function Members() {
 
   const topUpMutation = useTopUpMemberBalance({
     mutation: {
-      onSuccess: (m) => {
+      onSuccess: (result) => {
         invalidate();
-        toast({ title: `Saldo berhasil ditambah. Saldo: ${formatRupiah(m.balance as unknown as number)}` });
+        const r = result as typeof result & { bonusEarned?: number };
+        const bonusMsg = r.bonusEarned ? ` + Bonus Rp ${r.bonusEarned.toLocaleString("id-ID")}!` : "";
+        toast({ title: `Top up berhasil${bonusMsg}`, description: `Saldo: ${formatRupiah(Number(r.balance))}` });
         setTopUpId(null);
+        setTopUpAmount(0);
         topUpForm.reset();
       },
       onError: (err: unknown) => {
         const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
         toast({ title: "Top up gagal", description: msg, variant: "destructive" });
+      },
+    },
+  });
+
+  const addBonusMutation = useAddMemberBonus({
+    mutation: {
+      onSuccess: (m) => {
+        invalidate();
+        toast({ title: `Saldo bonus berhasil ditambah. Bonus: ${formatRupiah(Number(m.bonusBalance))}` });
+        setBonusId(null);
+        bonusForm.reset();
+      },
+      onError: (err: unknown) => {
+        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        toast({ title: "Gagal tambah bonus", description: msg, variant: "destructive" });
       },
     },
   });
@@ -130,10 +189,25 @@ export default function Members() {
     topUpMutation.mutate({ id: topUpId, data: { amount: values.amount } });
   }
 
+  function onAddBonus(values: BonusForm) {
+    if (!bonusId) return;
+    addBonusMutation.mutate({ id: bonusId, data: { amount: values.amount, note: values.note || undefined } });
+  }
+
   const members = data?.data || [];
   const total = data?.total || 0;
   const totalPages = Math.ceil(total / 15);
   const topUpTarget = members.find(m => m.id === topUpId);
+  const bonusTarget = members.find(m => m.id === bonusId);
+  const historyTarget = members.find(m => m.id === historyId);
+
+  const bonusPreview = topUpTarget && topUpAmount >= 1000
+    ? calcBonusPreview(Number(topUpTarget.totalTopUp ?? 0), topUpAmount)
+    : 0;
+
+  const milestoneInfo = topUpTarget
+    ? nextMilestoneInfo(Number(topUpTarget.totalTopUp ?? 0))
+    : null;
 
   return (
     <div className="space-y-6">
@@ -173,6 +247,7 @@ export default function Members() {
                   <th className="text-left p-4">RFID</th>
                   <th className="text-left p-4">Tipe</th>
                   <th className="text-right p-4">Saldo</th>
+                  <th className="text-right p-4">Saldo Bonus</th>
                   <th className="text-right p-4">Sesi</th>
                   <th className="text-center p-4">Status</th>
                   <th className="text-center p-4">Aksi</th>
@@ -200,7 +275,17 @@ export default function Members() {
                       </span>
                     </td>
                     <td className="p-4 text-right font-mono font-semibold text-foreground">
-                      {formatRupiah(m.balance as unknown as number)}
+                      {formatRupiah(Number(m.balance))}
+                    </td>
+                    <td className="p-4 text-right font-mono font-semibold text-yellow-400">
+                      {Number(m.bonusBalance ?? 0) > 0 ? (
+                        <span className="inline-flex items-center gap-1 justify-end">
+                          <Gift className="w-3 h-3" />
+                          {formatRupiah(Number(m.bonusBalance))}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground text-xs font-normal">—</span>
+                      )}
                     </td>
                     <td className="p-4 text-right text-foreground">{m.totalSessions}</td>
                     <td className="p-4 text-center">
@@ -218,11 +303,31 @@ export default function Members() {
                           size="sm"
                           variant="ghost"
                           className="text-primary hover:text-primary h-7 px-2"
-                          onClick={() => { setTopUpId(m.id); topUpForm.reset({ amount: 0 }); }}
+                          onClick={() => { setTopUpId(m.id); setTopUpAmount(0); topUpForm.reset({ amount: 0 }); }}
                           title="Top Up Saldo"
                           data-testid={`button-topup-${m.id}`}
                         >
                           <Wallet className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-yellow-400 hover:text-yellow-300 h-7 px-2"
+                          onClick={() => { setBonusId(m.id); bonusForm.reset({ amount: 0, note: "" }); }}
+                          title="Tambah Saldo Bonus"
+                          data-testid={`button-bonus-${m.id}`}
+                        >
+                          <Gift className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-muted-foreground hover:text-foreground h-7 px-2"
+                          onClick={() => setHistoryId(m.id)}
+                          title="Riwayat Top Up"
+                          data-testid={`button-history-${m.id}`}
+                        >
+                          <History className="w-3.5 h-3.5" />
                         </Button>
                         <Button
                           size="sm"
@@ -315,20 +420,49 @@ export default function Members() {
       </Dialog>
 
       {/* Top Up Dialog */}
-      <Dialog open={!!topUpId} onOpenChange={() => { setTopUpId(null); topUpForm.reset(); }}>
+      <Dialog open={!!topUpId} onOpenChange={() => { setTopUpId(null); setTopUpAmount(0); topUpForm.reset(); }}>
         <DialogContent className="bg-card border-card-border">
           <DialogHeader>
             <DialogTitle>Top Up Saldo Member</DialogTitle>
           </DialogHeader>
           {topUpTarget && (
-            <div className="p-3 bg-accent/30 rounded-lg text-sm space-y-1 mb-2">
+            <div className="p-3 bg-accent/30 rounded-lg text-sm space-y-1.5 mb-2">
               <div className="flex justify-between"><span className="text-muted-foreground">Member:</span><span className="text-foreground font-medium">{topUpTarget.name}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Saldo saat ini:</span><span className="text-primary font-bold">{formatRupiah(topUpTarget.balance as unknown as number)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Saldo saat ini:</span><span className="text-primary font-bold">{formatRupiah(Number(topUpTarget.balance))}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Saldo Bonus:</span><span className="text-yellow-400 font-bold flex items-center gap-1"><Gift className="w-3 h-3" />{formatRupiah(Number(topUpTarget.bonusBalance ?? 0))}</span></div>
+              {milestoneInfo && (
+                <div className="flex justify-between text-xs border-t border-card-border pt-1.5 mt-1">
+                  <span className="text-muted-foreground">Total top up:</span>
+                  <span className="text-foreground">{formatRupiah(Number(topUpTarget.totalTopUp ?? 0))}</span>
+                </div>
+              )}
             </div>
           )}
+
+          {milestoneInfo && milestoneInfo.remaining > 0 && topUpAmount < milestoneInfo.remaining && (
+            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-yellow-400/5 border border-yellow-400/20 text-xs text-yellow-400 mb-1">
+              <Gift className="w-3.5 h-3.5 shrink-0" />
+              <span>Top up <strong>{formatRupiah(milestoneInfo.remaining)}</strong> lagi untuk dapat bonus <strong>{formatRupiah(BONUS_PER_MILESTONE)}</strong></span>
+            </div>
+          )}
+
+          {bonusPreview > 0 && (
+            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-green-400/10 border border-green-400/30 text-xs text-green-400 mb-1">
+              <Gift className="w-3.5 h-3.5 shrink-0" />
+              <span>Top up ini akan memberikan bonus <strong>{formatRupiah(bonusPreview)}</strong>!</span>
+            </div>
+          )}
+
           <div className="grid grid-cols-3 gap-2 mb-2">
             {PRESET_AMOUNTS.map(amt => (
-              <Button key={amt} type="button" variant="outline" size="sm" className="text-xs" onClick={() => topUpForm.setValue("amount", amt)}>
+              <Button
+                key={amt}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="text-xs"
+                onClick={() => { topUpForm.setValue("amount", amt); setTopUpAmount(amt); }}
+              >
                 {formatRupiah(amt)}
               </Button>
             ))}
@@ -338,12 +472,21 @@ export default function Members() {
               <FormField control={topUpForm.control} name="amount" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Nominal Top Up (Rp)</FormLabel>
-                  <FormControl><Input {...field} type="number" min={1000} step={1000} data-testid="input-topup-amount" /></FormControl>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      type="number"
+                      min={1000}
+                      step={1000}
+                      data-testid="input-topup-amount"
+                      onChange={e => { field.onChange(e); setTopUpAmount(Number(e.target.value)); }}
+                    />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => { setTopUpId(null); topUpForm.reset(); }}>Batal</Button>
+                <Button type="button" variant="outline" onClick={() => { setTopUpId(null); setTopUpAmount(0); topUpForm.reset(); }}>Batal</Button>
                 <Button type="submit" disabled={topUpMutation.isPending} data-testid="button-confirm-topup">
                   {topUpMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                   <Wallet className="w-4 h-4 mr-2" />
@@ -352,6 +495,104 @@ export default function Members() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Bonus Dialog */}
+      <Dialog open={!!bonusId} onOpenChange={() => { setBonusId(null); bonusForm.reset(); }}>
+        <DialogContent className="bg-card border-card-border">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Gift className="w-5 h-5 text-yellow-400" />
+              Tambah Saldo Bonus
+            </DialogTitle>
+          </DialogHeader>
+          {bonusTarget && (
+            <div className="p-3 bg-accent/30 rounded-lg text-sm space-y-1.5 mb-2">
+              <div className="flex justify-between"><span className="text-muted-foreground">Member:</span><span className="text-foreground font-medium">{bonusTarget.name}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Saldo Bonus saat ini:</span><span className="text-yellow-400 font-bold">{formatRupiah(Number(bonusTarget.bonusBalance ?? 0))}</span></div>
+            </div>
+          )}
+          <div className="p-2.5 rounded-lg bg-yellow-400/5 border border-yellow-400/20 text-xs text-yellow-400 mb-2">
+            <Gift className="w-3.5 h-3.5 inline mr-1.5" />
+            Saldo bonus diberikan sebagai hadiah dan dapat digunakan untuk membayar sesi bermain.
+          </div>
+          <Form {...bonusForm}>
+            <form onSubmit={bonusForm.handleSubmit(onAddBonus)} className="space-y-4">
+              <FormField control={bonusForm.control} name="amount" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Nominal Bonus (Rp)</FormLabel>
+                  <FormControl><Input {...field} type="number" min={1} step={1000} data-testid="input-bonus-amount" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={bonusForm.control} name="note" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Catatan (opsional)</FormLabel>
+                  <FormControl><Input {...field} placeholder="Misal: hadiah ulang tahun" data-testid="input-bonus-note" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => { setBonusId(null); bonusForm.reset(); }}>Batal</Button>
+                <Button type="submit" disabled={addBonusMutation.isPending} className="bg-yellow-500 hover:bg-yellow-600 text-black" data-testid="button-confirm-bonus">
+                  {addBonusMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  <Gift className="w-4 h-4 mr-2" />
+                  Tambah Bonus
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Top-Up History Dialog */}
+      <Dialog open={!!historyId} onOpenChange={() => setHistoryId(null)}>
+        <DialogContent className="bg-card border-card-border max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="w-5 h-5" />
+              Riwayat Top Up — {historyTarget?.name}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
+            {historyLoading ? (
+              <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
+            ) : !historyData?.data?.length ? (
+              <div className="py-10 text-center text-muted-foreground text-sm">Belum ada riwayat top up</div>
+            ) : (
+              historyData.data.map(h => {
+                const typeInfo = TYPE_LABEL[h.type] || { label: h.type, color: "text-foreground bg-accent border-card-border" };
+                return (
+                  <div key={h.id} className="flex items-start justify-between p-3 rounded-lg bg-accent/20 border border-card-border gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${typeInfo.color}`}>{typeInfo.label}</span>
+                        {h.note && <span className="text-xs text-muted-foreground truncate">· {h.note}</span>}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {h.employeeName && <span>{h.employeeName} · </span>}
+                        {new Date(h.createdAt).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      {h.amount > 0 && (
+                        <div className="text-sm font-semibold text-foreground">+{formatRupiah(h.amount)}</div>
+                      )}
+                      {h.bonusAmount > 0 && (
+                        <div className="text-xs text-yellow-400 font-medium flex items-center gap-1 justify-end">
+                          <Gift className="w-3 h-3" />+{formatRupiah(h.bonusAmount)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setHistoryId(null)}>Tutup</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -63,10 +63,34 @@ export interface Member {
   rfidCode: string | null;
   membershipType: MemberMembershipType;
   balance?: number;
+  bonusBalance?: number;
+  totalTopUp?: number;
   totalSessions?: number;
   totalSpent?: number;
   isActive: boolean;
   createdAt: string;
+}
+
+export interface TopupHistory {
+  id: number;
+  memberId: number;
+  employeeId?: number | null;
+  employeeName?: string | null;
+  type: string;
+  amount: number;
+  bonusAmount: number;
+  note?: string | null;
+  createdAt: string;
+}
+
+export interface TopupHistoryListResponse {
+  data: TopupHistory[];
+  total: number;
+}
+
+export interface AddBonusInput {
+  amount: number;
+  note?: string;
 }
 
 export interface TopUpInput {
