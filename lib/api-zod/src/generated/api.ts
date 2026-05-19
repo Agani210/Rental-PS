@@ -97,7 +97,8 @@ export const CreateMemberBody = zod.object({
   "phone": zod.string(),
   "email": zod.string().optional(),
   "rfidCode": zod.string().optional(),
-  "membershipType": zod.enum(['regular', 'premium', 'vip'])
+  "membershipType": zod.enum(['regular', 'premium', 'vip']),
+  "referralCode": zod.string().optional()
 })
 
 

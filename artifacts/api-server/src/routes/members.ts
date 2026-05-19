@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, membersTable, topupHistoryTable, employeesTable, sessionsTable, psUnitsTable } from "@workspace/db";
-import { eq, ilike, or, sql, desc } from "drizzle-orm";
+import { eq, ilike, or, sql, desc, isNull } from "drizzle-orm";
 import { CreateMemberBody, UpdateMemberBody } from "@workspace/api-zod";
 import { getSessionEmployee } from "./auth";
 
@@ -8,6 +8,27 @@ const router = Router();
 
 const BONUS_MILESTONE = 50000;
 const BONUS_PER_MILESTONE = 5000;
+const REFERRAL_BONUS = 10000;
+const REFERRAL_MILESTONE = 5;
+
+function generateReferralCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+async function getUniqueReferralCode(): Promise<string> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const code = generateReferralCode();
+    const [existing] = await db.select({ id: membersTable.id })
+      .from(membersTable).where(eq(membersTable.referralCode, code));
+    if (!existing) return code;
+  }
+  throw new Error("Gagal generate kode referral unik");
+}
 
 function formatMember(m: typeof membersTable.$inferSelect) {
   return {
@@ -16,6 +37,9 @@ function formatMember(m: typeof membersTable.$inferSelect) {
     bonusBalance: Number(m.bonusBalance),
     totalTopUp: Number(m.totalTopUp),
     totalSpent: Number(m.totalSpent),
+    referralCount: m.referralCount ?? 0,
+    referralCode: m.referralCode ?? null,
+    referredBy: m.referredBy ?? null,
     createdAt: m.createdAt.toISOString(),
   };
 }
@@ -60,6 +84,17 @@ router.post("/members/register", async (req, res) => {
     if (existing) return res.status(409).json({ error: "Kode RFID sudah digunakan" });
   }
 
+  // Look up referrer by referral code
+  let referredById: number | null = null;
+  if (parsed.data.referralCode) {
+    const [referrer] = await db.select().from(membersTable)
+      .where(eq(membersTable.referralCode, parsed.data.referralCode));
+    if (!referrer) return res.status(404).json({ error: "Kode referral tidak ditemukan" });
+    referredById = referrer.id;
+  }
+
+  const referralCode = await getUniqueReferralCode();
+
   const [member] = await db.insert(membersTable).values({
     name: parsed.data.name,
     phone: parsed.data.phone,
@@ -69,7 +104,9 @@ router.post("/members/register", async (req, res) => {
     balance: "0",
     bonusBalance: "0",
     totalTopUp: "0",
-    isActive: true,
+    isActive: false,
+    referralCode,
+    referredBy: referredById,
   }).returning();
 
   return res.status(201).json(formatMember(member));
@@ -85,6 +122,17 @@ router.post("/members", async (req, res) => {
     if (existing) return res.status(409).json({ error: "Kode RFID sudah digunakan" });
   }
 
+  // Look up referrer by referral code
+  let referredById: number | null = null;
+  if (parsed.data.referralCode) {
+    const [referrer] = await db.select().from(membersTable)
+      .where(eq(membersTable.referralCode, parsed.data.referralCode));
+    if (!referrer) return res.status(404).json({ error: "Kode referral tidak ditemukan" });
+    referredById = referrer.id;
+  }
+
+  const referralCode = await getUniqueReferralCode();
+
   const [member] = await db.insert(membersTable).values({
     name: parsed.data.name,
     phone: parsed.data.phone,
@@ -94,7 +142,9 @@ router.post("/members", async (req, res) => {
     balance: "0",
     bonusBalance: "0",
     totalTopUp: "0",
-    isActive: true,
+    isActive: false,
+    referralCode,
+    referredBy: referredById,
   }).returning();
 
   return res.status(201).json(formatMember(member));
@@ -141,7 +191,7 @@ router.delete("/members/:id", async (req, res) => {
   return res.json({ success: true, message: "Member berhasil dihapus" });
 });
 
-// Toggle active/inactive status
+// Toggle active/inactive status — awards referral bonus when activating
 router.post("/members/:id/toggle-status", async (req, res) => {
   const employee = await getAuthEmployee(req);
   if (!employee) return res.status(401).json({ error: "Unauthorized" });
@@ -152,12 +202,100 @@ router.post("/members/:id/toggle-status", async (req, res) => {
   const [member] = await db.select().from(membersTable).where(eq(membersTable.id, id));
   if (!member) return res.status(404).json({ error: "Member tidak ditemukan" });
 
+  const activating = !member.isActive;
+
   const [updated] = await db.update(membersTable)
-    .set({ isActive: !member.isActive })
+    .set({ isActive: activating })
     .where(eq(membersTable.id, id))
     .returning();
 
-  return res.json(formatMember(updated));
+  // If activating AND member was referred by someone, process referral bonus
+  if (activating && member.referredBy) {
+    const [referrer] = await db.select().from(membersTable)
+      .where(eq(membersTable.id, member.referredBy));
+
+    if (referrer) {
+      const newReferralCount = (referrer.referralCount ?? 0) + 1;
+      const prevMilestone = Math.floor((referrer.referralCount ?? 0) / REFERRAL_MILESTONE);
+      const newMilestone = Math.floor(newReferralCount / REFERRAL_MILESTONE);
+      const bonusTimes = newMilestone - prevMilestone;
+      const bonusAmount = bonusTimes * REFERRAL_BONUS;
+
+      await db.update(membersTable)
+        .set({
+          referralCount: newReferralCount,
+          bonusBalance: String(Number(referrer.bonusBalance) + bonusAmount),
+        })
+        .where(eq(membersTable.id, referrer.id));
+
+      if (bonusAmount > 0) {
+        await db.insert(topupHistoryTable).values({
+          memberId: referrer.id,
+          employeeId: employee.id,
+          type: "referral_bonus",
+          amount: "0",
+          bonusAmount: String(bonusAmount),
+          note: `Bonus referral ke-${newReferralCount} (kelipatan ${REFERRAL_MILESTONE})`,
+        });
+      }
+    }
+  }
+
+  return res.json({
+    ...formatMember(updated),
+    referralBonusAwarded: activating && member.referredBy ? true : false,
+  });
+});
+
+// Get referral info for a member (who they referred)
+router.get("/members/:id/referral-info", async (req, res) => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
+
+  const [member] = await db.select().from(membersTable).where(eq(membersTable.id, id));
+  if (!member) return res.status(404).json({ error: "Member tidak ditemukan" });
+
+  // Members referred by this member
+  const referredMembers = await db.select({
+    id: membersTable.id,
+    name: membersTable.name,
+    phone: membersTable.phone,
+    isActive: membersTable.isActive,
+    createdAt: membersTable.createdAt,
+  }).from(membersTable)
+    .where(eq(membersTable.referredBy, id))
+    .orderBy(desc(membersTable.createdAt));
+
+  // Referral bonus history
+  const bonusHistory = await db.select().from(topupHistoryTable)
+    .where(eq(topupHistoryTable.memberId, id))
+    .orderBy(desc(topupHistoryTable.createdAt));
+
+  const referralBonuses = bonusHistory.filter(h => h.type === "referral_bonus");
+
+  const nextMilestone = Math.ceil(((member.referralCount ?? 0) + 1) / REFERRAL_MILESTONE) * REFERRAL_MILESTONE;
+  const countToNextBonus = nextMilestone - (member.referralCount ?? 0);
+
+  return res.json({
+    referralCode: member.referralCode,
+    referralCount: member.referralCount ?? 0,
+    totalBonusEarned: referralBonuses.reduce((sum, h) => sum + Number(h.bonusAmount), 0),
+    countToNextBonus,
+    nextMilestone,
+    referredMembers: referredMembers.map(m => ({
+      id: m.id,
+      name: m.name,
+      phone: m.phone,
+      isActive: m.isActive,
+      createdAt: m.createdAt.toISOString(),
+    })),
+    bonusHistory: referralBonuses.map(h => ({
+      id: h.id,
+      bonusAmount: Number(h.bonusAmount),
+      note: h.note,
+      createdAt: h.createdAt.toISOString(),
+    })),
+  });
 });
 
 // Top-up member balance (with auto bonus)

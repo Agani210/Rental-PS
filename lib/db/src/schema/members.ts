@@ -15,7 +15,10 @@ export const membersTable = pgTable("members", {
   totalSessions: integer("total_sessions").notNull().default(0),
   totalSpent: numeric("total_spent", { precision: 12, scale: 2 }).notNull().default("0"),
   pin: text("pin").notNull().default("1234"),
-  isActive: boolean("is_active").notNull().default(true),
+  isActive: boolean("is_active").notNull().default(false),
+  referralCode: text("referral_code").unique(),
+  referredBy: integer("referred_by"),
+  referralCount: integer("referral_count").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

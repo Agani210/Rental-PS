@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Edit2, Trash2, CreditCard, Loader2, Wallet, Power, PowerOff, Gift, History, MonitorSmartphone, ArrowDownCircle } from "lucide-react";
+import { Plus, Search, Edit2, Trash2, CreditCard, Loader2, Wallet, Power, PowerOff, Gift, History, MonitorSmartphone, ArrowDownCircle, Share2, Copy, Check } from "lucide-react";
 
 const BONUS_MILESTONE = 50000;
 const BONUS_PER_MILESTONE = 5000;
@@ -42,6 +42,7 @@ const memberSchema = z.object({
   email: z.string().optional(),
   rfidCode: z.string().optional(),
   membershipType: z.enum(["regular", "premium", "vip"]),
+  referralCode: z.string().optional(),
 });
 type MemberForm = z.infer<typeof memberSchema>;
 
@@ -68,7 +69,25 @@ const TYPE_LABEL: Record<string, { label: string; color: string }> = {
   topup: { label: "Top Up", color: "text-green-400 bg-green-400/10 border-green-400/30" },
   manual_bonus: { label: "Bonus Manual", color: "text-yellow-400 bg-yellow-400/10 border-yellow-400/30" },
   bonus: { label: "Bonus Otomatis", color: "text-purple-400 bg-purple-400/10 border-purple-400/30" },
+  referral_bonus: { label: "Bonus Referral", color: "text-cyan-400 bg-cyan-400/10 border-cyan-400/30" },
 };
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className="ml-1 text-muted-foreground hover:text-primary transition-colors"
+      onClick={() => {
+        navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+      title="Salin kode referral"
+    >
+      {copied ? <Check className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
+    </button>
+  );
+}
 
 export default function Members() {
   const qc = useQueryClient();
@@ -101,7 +120,7 @@ export default function Members() {
 
   const form = useForm<MemberForm>({
     resolver: zodResolver(memberSchema),
-    defaultValues: { name: "", phone: "", email: "", rfidCode: "", membershipType: "regular" },
+    defaultValues: { name: "", phone: "", email: "", rfidCode: "", membershipType: "regular", referralCode: "" },
   });
 
   const topUpForm = useForm<TopUpForm>({
@@ -117,7 +136,7 @@ export default function Members() {
   const invalidate = () => qc.invalidateQueries({ queryKey: getListMembersQueryKey() });
 
   const createMutation = useCreateMember({
-    mutation: { onSuccess: () => { invalidate(); toast({ title: "Member berhasil ditambahkan" }); setOpen(false); form.reset(); } },
+    mutation: { onSuccess: () => { invalidate(); toast({ title: "Member berhasil ditambahkan", description: "Akun masih nonaktif — aktifkan secara manual." }); setOpen(false); form.reset(); } },
   });
 
   const updateMutation = useUpdateMember({
@@ -132,7 +151,9 @@ export default function Members() {
     mutation: {
       onSuccess: (m) => {
         invalidate();
-        toast({ title: `Member ${m.isActive ? "diaktifkan" : "dinonaktifkan"}` });
+        const result = m as typeof m & { referralBonusAwarded?: boolean };
+        const bonusMsg = result.referralBonusAwarded ? " — Bonus referral telah diberikan ke pemberi referral!" : "";
+        toast({ title: `Member ${m.isActive ? "diaktifkan" : "dinonaktifkan"}${bonusMsg}` });
       },
     },
   });
@@ -177,16 +198,23 @@ export default function Members() {
         name: member.name, phone: member.phone,
         email: member.email || "", rfidCode: member.rfidCode || "",
         membershipType: member.membershipType as "regular" | "premium" | "vip",
+        referralCode: "",
       });
     } else {
       setEditId(null);
-      form.reset({ name: "", phone: "", email: "", rfidCode: "", membershipType: "regular" });
+      form.reset({ name: "", phone: "", email: "", rfidCode: "", membershipType: "regular", referralCode: "" });
     }
     setOpen(true);
   }
 
   function onSubmit(values: MemberForm) {
-    const payload = { name: values.name, phone: values.phone, email: values.email || undefined, rfidCode: values.rfidCode || undefined, membershipType: values.membershipType };
+    const payload = {
+      name: values.name, phone: values.phone,
+      email: values.email || undefined,
+      rfidCode: values.rfidCode || undefined,
+      membershipType: values.membershipType,
+      referralCode: values.referralCode || undefined,
+    };
     if (editId) updateMutation.mutate({ id: editId, data: payload });
     else createMutation.mutate({ data: payload });
   }
@@ -252,6 +280,7 @@ export default function Members() {
                 <tr className="border-b border-card-border text-xs text-muted-foreground uppercase tracking-wider">
                   <th className="text-left p-4">Member</th>
                   <th className="text-left p-4">RFID</th>
+                  <th className="text-left p-4">Kode Referral</th>
                   <th className="text-left p-4">Tipe</th>
                   <th className="text-right p-4">Saldo</th>
                   <th className="text-right p-4">Saldo Bonus</th>
@@ -262,109 +291,134 @@ export default function Members() {
                 </tr>
               </thead>
               <tbody>
-                {members.map(m => (
-                  <tr key={m.id} className="border-b border-card-border last:border-0 hover:bg-accent/20 transition-colors" data-testid={`member-row-${m.id}`}>
-                    <td className="p-4">
-                      <div className="font-medium text-foreground">{m.name}</div>
-                      <div className="text-xs text-muted-foreground">{m.phone}</div>
-                    </td>
-                    <td className="p-4">
-                      {m.rfidCode ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-primary border border-primary/30 bg-primary/10 px-2 py-1 rounded font-mono">
-                          <CreditCard className="w-3 h-3" />{m.rfidCode}
+                {members.map(m => {
+                  const mExt = m as typeof m & { referralCode?: string | null; referralCount?: number; referredBy?: number | null };
+                  return (
+                    <tr key={m.id} className="border-b border-card-border last:border-0 hover:bg-accent/20 transition-colors" data-testid={`member-row-${m.id}`}>
+                      <td className="p-4">
+                        <div className="font-medium text-foreground">{m.name}</div>
+                        <div className="text-xs text-muted-foreground">{m.phone}</div>
+                        {mExt.referredBy && (
+                          <div className="text-xs text-cyan-400 mt-0.5 flex items-center gap-1">
+                            <Share2 className="w-2.5 h-2.5" /> Via referral
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-4">
+                        {m.rfidCode ? (
+                          <span className="inline-flex items-center gap-1 text-xs text-primary border border-primary/30 bg-primary/10 px-2 py-1 rounded font-mono">
+                            <CreditCard className="w-3 h-3" />{m.rfidCode}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">—</span>
+                        )}
+                      </td>
+                      <td className="p-4">
+                        {mExt.referralCode ? (
+                          <div className="inline-flex items-center gap-1">
+                            <span className="text-xs font-mono text-cyan-400 border border-cyan-400/30 bg-cyan-400/10 px-2 py-1 rounded tracking-widest">
+                              {mExt.referralCode}
+                            </span>
+                            <CopyButton text={mExt.referralCode} />
+                            {(mExt.referralCount ?? 0) > 0 && (
+                              <span className="text-xs text-muted-foreground">×{mExt.referralCount}</span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">—</span>
+                        )}
+                      </td>
+                      <td className="p-4">
+                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize ${MEMBERSHIP_COLORS[m.membershipType]}`}>
+                          {m.membershipType}
                         </span>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">—</span>
-                      )}
-                    </td>
-                    <td className="p-4">
-                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize ${MEMBERSHIP_COLORS[m.membershipType]}`}>
-                        {m.membershipType}
-                      </span>
-                    </td>
-                    <td className="p-4 text-right font-mono font-semibold text-foreground">
-                      {formatRupiah(Number(m.balance))}
-                    </td>
-                    <td className="p-4 text-right font-mono font-semibold text-yellow-400">
-                      {Number(m.bonusBalance ?? 0) > 0 ? (
-                        <span className="inline-flex items-center gap-1 justify-end">
-                          <Gift className="w-3 h-3" />
-                          {formatRupiah(Number(m.bonusBalance))}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground text-xs font-normal">—</span>
-                      )}
-                    </td>
-                    <td className="p-4 text-right font-mono font-semibold text-red-400">
-                      {Number(m.totalSpent ?? 0) > 0 ? (
-                        formatRupiah(Number(m.totalSpent))
-                      ) : (
-                        <span className="text-muted-foreground text-xs font-normal">—</span>
-                      )}
-                    </td>
-                    <td className="p-4 text-right text-foreground">{m.totalSessions}</td>
-                    <td className="p-4 text-center">
-                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${
-                        m.isActive
-                          ? "text-green-400 border-green-400/30 bg-green-400/10"
-                          : "text-red-400 border-red-400/30 bg-red-400/10"
-                      }`}>
-                        {m.isActive ? "Aktif" : "Nonaktif"}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center justify-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-primary hover:text-primary h-7 px-2"
-                          onClick={() => { setTopUpId(m.id); setTopUpAmount(0); topUpForm.reset({ amount: 0 }); }}
-                          title="Top Up Saldo"
-                          data-testid={`button-topup-${m.id}`}
-                        >
-                          <Wallet className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-yellow-400 hover:text-yellow-300 h-7 px-2"
-                          onClick={() => { setBonusId(m.id); bonusForm.reset({ amount: 0, note: "" }); }}
-                          title="Tambah Saldo Bonus"
-                          data-testid={`button-bonus-${m.id}`}
-                        >
-                          <Gift className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-muted-foreground hover:text-foreground h-7 px-2"
-                          onClick={() => setHistoryId(m.id)}
-                          title="Riwayat Top Up"
-                          data-testid={`button-history-${m.id}`}
-                        >
-                          <History className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className={`h-7 px-2 ${m.isActive ? "text-red-400 hover:text-red-300" : "text-green-400 hover:text-green-300"}`}
-                          onClick={() => toggleMutation.mutate({ id: m.id })}
-                          disabled={toggleMutation.isPending}
-                          title={m.isActive ? "Nonaktifkan" : "Aktifkan"}
-                          data-testid={`button-toggle-${m.id}`}
-                        >
-                          {m.isActive ? <PowerOff className="w-3.5 h-3.5" /> : <Power className="w-3.5 h-3.5" />}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => handleOpen(m)} title="Edit" data-testid={`button-edit-member-${m.id}`}>
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive h-7 px-2" onClick={() => setDeleteId(m.id)} data-testid={`button-delete-member-${m.id}`}>
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="p-4 text-right font-mono font-semibold text-foreground">
+                        {formatRupiah(Number(m.balance))}
+                      </td>
+                      <td className="p-4 text-right font-mono font-semibold text-yellow-400">
+                        {Number(m.bonusBalance ?? 0) > 0 ? (
+                          <span className="inline-flex items-center gap-1 justify-end">
+                            <Gift className="w-3 h-3" />
+                            {formatRupiah(Number(m.bonusBalance))}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground text-xs font-normal">—</span>
+                        )}
+                      </td>
+                      <td className="p-4 text-right font-mono font-semibold text-red-400">
+                        {Number(m.totalSpent ?? 0) > 0 ? (
+                          formatRupiah(Number(m.totalSpent))
+                        ) : (
+                          <span className="text-muted-foreground text-xs font-normal">—</span>
+                        )}
+                      </td>
+                      <td className="p-4 text-right text-foreground">{m.totalSessions}</td>
+                      <td className="p-4 text-center">
+                        {m.isActive ? (
+                          <span className="text-xs font-medium px-2 py-0.5 rounded-full border text-green-400 border-green-400/30 bg-green-400/10">
+                            Aktif
+                          </span>
+                        ) : (
+                          <span className="text-xs font-medium px-2 py-0.5 rounded-full border text-orange-400 border-orange-400/30 bg-orange-400/10">
+                            Menunggu Aktivasi
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-4">
+                        <div className="flex items-center justify-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-primary hover:text-primary h-7 px-2"
+                            onClick={() => { setTopUpId(m.id); setTopUpAmount(0); topUpForm.reset({ amount: 0 }); }}
+                            title="Top Up Saldo"
+                            data-testid={`button-topup-${m.id}`}
+                          >
+                            <Wallet className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-yellow-400 hover:text-yellow-300 h-7 px-2"
+                            onClick={() => { setBonusId(m.id); bonusForm.reset({ amount: 0, note: "" }); }}
+                            title="Tambah Saldo Bonus"
+                            data-testid={`button-bonus-${m.id}`}
+                          >
+                            <Gift className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-muted-foreground hover:text-foreground h-7 px-2"
+                            onClick={() => setHistoryId(m.id)}
+                            title="Riwayat Transaksi"
+                            data-testid={`button-history-${m.id}`}
+                          >
+                            <History className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className={`h-7 px-2 ${m.isActive ? "text-red-400 hover:text-red-300" : "text-green-400 hover:text-green-300"}`}
+                            onClick={() => toggleMutation.mutate({ id: m.id })}
+                            disabled={toggleMutation.isPending}
+                            title={m.isActive ? "Nonaktifkan" : "Aktifkan"}
+                            data-testid={`button-toggle-${m.id}`}
+                          >
+                            {m.isActive ? <PowerOff className="w-3.5 h-3.5" /> : <Power className="w-3.5 h-3.5" />}
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => handleOpen(m)} title="Edit" data-testid={`button-edit-member-${m.id}`}>
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive h-7 px-2" onClick={() => setDeleteId(m.id)} data-testid={`button-delete-member-${m.id}`}>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -422,6 +476,30 @@ export default function Members() {
                   <FormMessage />
                 </FormItem>
               )} />
+              {!editId && (
+                <FormField control={form.control} name="referralCode" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Kode Referral (opsional)</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Share2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                        <Input
+                          {...field}
+                          className="pl-10 font-mono uppercase tracking-widest"
+                          placeholder="Masukkan kode referral member lain"
+                          data-testid="input-member-referral"
+                          onChange={e => field.onChange(e.target.value.toUpperCase())}
+                        />
+                      </div>
+                    </FormControl>
+                    <p className="text-xs text-muted-foreground">Jika diisi, member pemberi referral akan dapat bonus saldo setiap kelipatan 5 member baru yang diaktifkan.</p>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              )}
+              <div className="p-3 bg-orange-400/5 border border-orange-400/20 rounded-lg text-xs text-orange-400">
+                <strong>Info:</strong> Member baru akan berstatus nonaktif. Admin perlu mengaktifkan secara manual agar member bisa login dan referral dihitung.
+              </div>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>Batal</Button>
                 <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-member">
