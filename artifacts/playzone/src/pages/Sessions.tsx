@@ -20,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
-import { Play, Square, Receipt, Plus, CreditCard, Loader2 } from "lucide-react";
+import { Play, Square, Receipt, Plus, CreditCard, Loader2, Gift } from "lucide-react";
 
 function elapsed(startTime: string) {
   const now = new Date();
@@ -378,7 +378,11 @@ export default function Sessions() {
               <FormField control={endForm.control} name="paymentMethod" render={({ field }) => {
                 const activeSession = endOpen ? activeSessions?.find(s => s.id === endOpen) : null;
                 const memberBalance = activeSession?.memberBalance ?? null;
+                const memberBonusBalance = activeSession?.memberBonusBalance ?? null;
                 const currentBill = activeSession?.currentAmount ?? 0;
+                const usesBonus = memberBalance === 0 && memberBonusBalance !== null;
+                const effectiveBalance = usesBonus ? memberBonusBalance! : (memberBalance ?? 0);
+                const saldoSufficient = memberBalance !== null && effectiveBalance >= currentBill;
                 return (
                 <FormItem>
                   <FormLabel>Metode Pembayaran</FormLabel>
@@ -386,9 +390,11 @@ export default function Sessions() {
                     <FormControl><SelectTrigger data-testid="select-payment-method"><SelectValue /></SelectTrigger></FormControl>
                     <SelectContent>
                       {memberBalance !== null && (
-                        <SelectItem value="saldo" disabled={memberBalance < currentBill}>
-                          Saldo Member ({formatRupiah(memberBalance)})
-                          {memberBalance < currentBill ? " — tidak mencukupi" : ""}
+                        <SelectItem value="saldo" disabled={!saldoSufficient}>
+                          {usesBonus
+                            ? `Saldo Bonus (${formatRupiah(memberBonusBalance!)})${!saldoSufficient ? " — tidak mencukupi" : ""}`
+                            : `Saldo Member (${formatRupiah(memberBalance)})${!saldoSufficient ? " — tidak mencukupi" : ""}`
+                          }
                         </SelectItem>
                       )}
                       <SelectItem value="cash">Tunai</SelectItem>
@@ -396,10 +402,18 @@ export default function Sessions() {
                       <SelectItem value="card">Kartu</SelectItem>
                     </SelectContent>
                   </Select>
-                  {memberBalance !== null && field.value === "saldo" && (
-                    <p className="text-xs text-muted-foreground">
-                      Saldo setelah bayar: {formatRupiah(memberBalance - currentBill)}
-                    </p>
+                  {memberBalance !== null && field.value === "saldo" && saldoSufficient && (
+                    <div className="space-y-1">
+                      {usesBonus ? (
+                        <div className="flex items-center gap-1.5 text-xs text-yellow-400">
+                          <Gift className="w-3 h-3" />
+                          <span>Saldo reguler habis — menggunakan <strong>Saldo Bonus</strong></span>
+                        </div>
+                      ) : null}
+                      <p className="text-xs text-muted-foreground">
+                        {usesBonus ? "Saldo bonus" : "Saldo"} setelah bayar: {formatRupiah(effectiveBalance - currentBill)}
+                      </p>
+                    </div>
                   )}
                   <FormMessage />
                 </FormItem>

@@ -88,10 +88,12 @@ router.get("/sessions/active", async (_req, res) => {
     const [unit] = await db.select().from(psUnitsTable).where(eq(psUnitsTable.id, session.psUnitId));
     let memberName = null;
     let memberBalance = null;
+    let memberBonusBalance = null;
     if (session.memberId) {
       const [member] = await db.select().from(membersTable).where(eq(membersTable.id, session.memberId));
       memberName = member?.name || null;
       memberBalance = member ? Number(member.balance) : null;
+      memberBonusBalance = member ? Number(member.bonusBalance) : null;
     }
 
     const now = new Date();
@@ -116,6 +118,7 @@ router.get("/sessions/active", async (_req, res) => {
       memberId: session.memberId,
       memberName,
       memberBalance,
+      memberBonusBalance,
       guestName: session.guestName,
       startTime: session.startTime.toISOString(),
       elapsedMinutes,
@@ -201,7 +204,8 @@ router.post("/sessions/:id/end", async (req, res) => {
   const durationMinutes = actualDurationMinutes;
   const amount = Math.round((billingMinutes / 60) * hourlyRate);
 
-  // Validate & deduct balance if paying with saldo
+  // Determine actual payment source for saldo payments
+  let resolvedPaymentMethod = parsed.data.paymentMethod;
   if (parsed.data.paymentMethod === "saldo") {
     if (!session.memberId) {
       return res.status(400).json({ error: "Pembayaran saldo hanya untuk sesi member" });
@@ -211,10 +215,22 @@ router.post("/sessions/:id/end", async (req, res) => {
       return res.status(404).json({ error: "Member tidak ditemukan" });
     }
     const currentBalance = Number(member.balance);
-    if (currentBalance < amount) {
-      return res.status(400).json({
-        error: `Saldo tidak mencukupi (saldo: Rp ${currentBalance.toLocaleString("id-ID")}, tagihan: Rp ${amount.toLocaleString("id-ID")})`,
-      });
+    const currentBonusBalance = Number(member.bonusBalance);
+
+    if (currentBalance === 0) {
+      // Fallback ke saldo bonus jika saldo reguler habis
+      if (currentBonusBalance < amount) {
+        return res.status(400).json({
+          error: `Saldo bonus tidak mencukupi (saldo bonus: Rp ${currentBonusBalance.toLocaleString("id-ID")}, tagihan: Rp ${amount.toLocaleString("id-ID")})`,
+        });
+      }
+      resolvedPaymentMethod = "saldo_bonus";
+    } else {
+      if (currentBalance < amount) {
+        return res.status(400).json({
+          error: `Saldo tidak mencukupi (saldo: Rp ${currentBalance.toLocaleString("id-ID")}, tagihan: Rp ${amount.toLocaleString("id-ID")})`,
+        });
+      }
     }
   }
 
@@ -222,7 +238,7 @@ router.post("/sessions/:id/end", async (req, res) => {
     endTime: now,
     durationMinutes,
     amount: String(amount),
-    paymentMethod: parsed.data.paymentMethod,
+    paymentMethod: resolvedPaymentMethod,
     status: "completed",
   }).where(eq(sessionsTable.id, id)).returning();
 
@@ -232,15 +248,17 @@ router.post("/sessions/:id/end", async (req, res) => {
     currentSessionId: null,
   }).where(eq(psUnitsTable.id, session.psUnitId));
 
-  // Update member stats (and deduct balance if paying with saldo)
+  // Update member stats (and deduct balance based on resolved payment method)
   if (session.memberId) {
     const [member] = await db.select().from(membersTable).where(eq(membersTable.id, session.memberId));
     if (member) {
-      const balanceDeduction = parsed.data.paymentMethod === "saldo" ? amount : 0;
+      const regularDeduction = resolvedPaymentMethod === "saldo" ? amount : 0;
+      const bonusDeduction = resolvedPaymentMethod === "saldo_bonus" ? amount : 0;
       await db.update(membersTable).set({
         totalSessions: member.totalSessions + 1,
         totalSpent: String(Number(member.totalSpent) + amount),
-        balance: String(Number(member.balance) - balanceDeduction),
+        balance: String(Number(member.balance) - regularDeduction),
+        bonusBalance: String(Number(member.bonusBalance) - bonusDeduction),
       }).where(eq(membersTable.id, session.memberId));
     }
   }

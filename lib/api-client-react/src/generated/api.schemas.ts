@@ -309,6 +309,8 @@ export interface ActiveSession {
   /** @nullable */
   memberBalance?: number | null;
   /** @nullable */
+  memberBonusBalance?: number | null;
+  /** @nullable */
   guestName?: string | null;
   startTime: string;
   elapsedMinutes: number;
