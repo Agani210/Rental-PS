@@ -167,7 +167,7 @@ export default function PublicBoard() {
       <div className="flex items-center justify-between px-6 py-4 border-b border-border">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded bg-primary flex items-center justify-center">
-            <span className="text-background font-bold text-lg">PZ</span>
+            <span className="text-background font-bold text-lg">SA</span>
           </div>
           <div>
             <h1 className="text-2xl font-bold text-primary tracking-widest uppercase">SPAWN ARENA</h1>

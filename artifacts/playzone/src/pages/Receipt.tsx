@@ -62,7 +62,7 @@ export default function Receipt() {
         <div className="bg-primary/10 border-b border-card-border p-6 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
             <div className="w-8 h-8 rounded bg-primary flex items-center justify-center">
-              <span className="text-background font-bold text-sm">PZ</span>
+              <span className="text-background font-bold text-sm">SA</span>
             </div>
             <h1 className="text-2xl font-bold text-primary tracking-widest uppercase">SPAWN ARENA</h1>
           </div>
