@@ -38,7 +38,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex relative" style={bgStyle}>
       <div className="absolute inset-0 bg-black/75" />
-      <Sidebar />
+      <div className="relative z-10">
+        <Sidebar />
+      </div>
       <main className="flex-1 h-screen overflow-y-auto relative z-10">
         <div className="p-8 max-w-7xl mx-auto">
           {children}
