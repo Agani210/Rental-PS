@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db, membersTable } from "@workspace/db";
 import { eq, ilike, or, sql } from "drizzle-orm";
 import { CreateMemberBody, UpdateMemberBody } from "@workspace/api-zod";
-import { sessionStore } from "./auth";
+import { getSessionEmployee } from "./auth";
 
 const router = Router();
 
@@ -17,8 +17,7 @@ function formatMember(m: typeof membersTable.$inferSelect) {
 
 function getAuthEmployee(req: Parameters<Parameters<Router["get"]>[1]>[0]) {
   const token = req.headers["authorization"]?.replace("Bearer ", "");
-  if (!token) return null;
-  return sessionStore.get(token) || null;
+  return getSessionEmployee(token);
 }
 
 router.get("/members", async (req, res) => {
@@ -135,7 +134,7 @@ router.delete("/members/:id", async (req, res) => {
 
 // Toggle active/inactive status
 router.post("/members/:id/toggle-status", async (req, res) => {
-  const employee = getAuthEmployee(req);
+  const employee = await getAuthEmployee(req);
   if (!employee) return res.status(401).json({ error: "Unauthorized" });
 
   const id = Number(req.params.id);
@@ -154,7 +153,7 @@ router.post("/members/:id/toggle-status", async (req, res) => {
 
 // Top-up member balance
 router.post("/members/:id/top-up", async (req, res) => {
-  const employee = getAuthEmployee(req);
+  const employee = await getAuthEmployee(req);
   if (!employee) return res.status(401).json({ error: "Unauthorized" });
 
   const id = Number(req.params.id);

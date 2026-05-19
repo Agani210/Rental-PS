@@ -2,14 +2,13 @@ import { Router } from "express";
 import { db, sessionsTable, psUnitsTable, membersTable, employeesTable } from "@workspace/db";
 import { eq, and, sql, gte, desc } from "drizzle-orm";
 import { CreateSessionBody, EndSessionBody } from "@workspace/api-zod";
-import { sessionStore } from "./auth";
+import { getSessionEmployee } from "./auth";
 
 const router = Router();
 
 function getAuthEmployee(req: Parameters<Parameters<Router["get"]>[1]>[0]) {
   const token = req.headers["authorization"]?.replace("Bearer ", "");
-  if (!token) return null;
-  return sessionStore.get(token) || null;
+  return getSessionEmployee(token);
 }
 
 async function formatSession(session: typeof sessionsTable.$inferSelect) {
@@ -128,7 +127,7 @@ router.get("/sessions/active", async (_req, res) => {
 });
 
 router.post("/sessions", async (req, res) => {
-  const employee = getAuthEmployee(req);
+  const employee = await getAuthEmployee(req);
   if (!employee) return res.status(401).json({ error: "Unauthorized" });
 
   const parsed = CreateSessionBody.safeParse(req.body);
