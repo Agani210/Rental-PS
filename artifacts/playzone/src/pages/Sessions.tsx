@@ -346,8 +346,21 @@ export default function Sessions() {
             return (
               <div className="mb-4 p-3 bg-accent/30 rounded-lg text-sm text-muted-foreground space-y-1">
                 <div className="flex justify-between"><span>Unit:</span><span className="text-foreground font-medium">{s.psUnitName}</span></div>
-                <div className="flex justify-between"><span>Durasi:</span><span className="text-foreground font-mono">{elapsed(s.startTime)}</span></div>
-                <div className="flex justify-between"><span>Estimasi tagihan:</span><span className="text-primary font-bold">{formatRupiah(s.currentAmount)}</span></div>
+                <div className="flex justify-between"><span>Waktu berjalan:</span><span className="text-foreground font-mono">{elapsed(s.startTime)}</span></div>
+                {s.plannedDurationMinutes ? (
+                  <div className="flex justify-between"><span>Durasi direncanakan:</span><span className="text-foreground font-mono">{Math.floor(s.plannedDurationMinutes / 60)}j {s.plannedDurationMinutes % 60 > 0 ? `${s.plannedDurationMinutes % 60}m` : ""}</span></div>
+                ) : null}
+                <div className="flex justify-between items-center border-t border-border/50 pt-1 mt-1">
+                  <span className="text-foreground font-medium">Total tagihan:</span>
+                  <div className="text-right">
+                    <div className="text-primary font-bold text-base">{formatRupiah(s.currentAmount)}</div>
+                    {s.plannedDurationMinutes ? (
+                      <div className="text-xs text-yellow-400">berdasarkan durasi yang ditentukan</div>
+                    ) : (
+                      <div className="text-xs text-muted-foreground">berdasarkan waktu aktual</div>
+                    )}
+                  </div>
+                </div>
               </div>
             );
           })()}

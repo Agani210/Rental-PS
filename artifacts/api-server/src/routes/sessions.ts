@@ -97,9 +97,12 @@ router.get("/sessions/active", async (_req, res) => {
     const elapsedMs = now.getTime() - session.startTime.getTime();
     const elapsedMinutes = Math.floor(elapsedMs / 60000);
     const hourlyRate = Number(unit?.hourlyRate || 0);
-    const currentAmount = (elapsedMinutes / 60) * hourlyRate;
-
     const plannedDurationMinutes = session.plannedDurationMinutes ?? null;
+
+    // If planned duration is set, bill based on that; otherwise bill by actual elapsed time
+    const billingMinutes = plannedDurationMinutes ?? elapsedMinutes;
+    const currentAmount = (billingMinutes / 60) * hourlyRate;
+
     const remainingMinutes = plannedDurationMinutes !== null
       ? Math.max(0, plannedDurationMinutes - elapsedMinutes)
       : null;
@@ -188,9 +191,13 @@ router.post("/sessions/:id/end", async (req, res) => {
   const [unit] = await db.select().from(psUnitsTable).where(eq(psUnitsTable.id, session.psUnitId));
   const now = new Date();
   const elapsedMs = now.getTime() - session.startTime.getTime();
-  const durationMinutes = Math.max(1, Math.floor(elapsedMs / 60000));
+  const actualDurationMinutes = Math.max(1, Math.floor(elapsedMs / 60000));
   const hourlyRate = Number(unit?.hourlyRate || 0);
-  const amount = Math.round((durationMinutes / 60) * hourlyRate);
+
+  // Bill based on planned duration if set; otherwise use actual elapsed time
+  const billingMinutes = session.plannedDurationMinutes ?? actualDurationMinutes;
+  const durationMinutes = actualDurationMinutes;
+  const amount = Math.round((billingMinutes / 60) * hourlyRate);
 
   const [updated] = await db.update(sessionsTable).set({
     endTime: now,
