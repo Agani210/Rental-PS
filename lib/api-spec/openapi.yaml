@@ -956,6 +956,10 @@ components:
           type: string
         guestName:
           type: string
+        plannedDurationMinutes:
+          type: integer
+          minimum: 1
+          description: Durasi bermain yang direncanakan (dalam menit)
 
     ActiveSession:
       type: object
@@ -983,6 +987,10 @@ components:
           type: number
         hourlyRate:
           type: number
+        plannedDurationMinutes:
+          type: ["integer", "null"]
+        remainingMinutes:
+          type: ["integer", "null"]
 
     EndSessionInput:
       type: object

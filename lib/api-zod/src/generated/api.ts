@@ -479,11 +479,15 @@ export const ListSessionsResponse = zod.object({
 /**
  * @summary Start a new rental session
  */
+
+
+
 export const CreateSessionBody = zod.object({
   "psUnitId": zod.number(),
   "memberId": zod.number().optional(),
   "rfidCode": zod.string().optional(),
-  "guestName": zod.string().optional()
+  "guestName": zod.string().optional(),
+  "plannedDurationMinutes": zod.number().min(1).optional().describe('Durasi bermain yang direncanakan (dalam menit)')
 })
 
 
@@ -501,7 +505,9 @@ export const GetActiveSessionsResponseItem = zod.object({
   "startTime": zod.string(),
   "elapsedMinutes": zod.number(),
   "currentAmount": zod.number(),
-  "hourlyRate": zod.number()
+  "hourlyRate": zod.number(),
+  "plannedDurationMinutes": zod.number().nullish(),
+  "remainingMinutes": zod.number().nullish()
 })
 export const GetActiveSessionsResponse = zod.array(GetActiveSessionsResponseItem)
 

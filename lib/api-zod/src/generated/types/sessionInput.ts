@@ -11,4 +11,9 @@ export interface SessionInput {
   memberId?: number;
   rfidCode?: string;
   guestName?: string;
+  /**
+     * Durasi bermain yang direncanakan (dalam menit)
+     * @minimum 1
+     */
+  plannedDurationMinutes?: number;
 }

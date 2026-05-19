@@ -32,10 +32,25 @@ function elapsed(startTime: string) {
   return `${h}:${m}:${s}`;
 }
 
+function remaining(startTime: string, plannedDurationMinutes: number | null | undefined) {
+  if (!plannedDurationMinutes) return null;
+  const now = new Date();
+  const start = new Date(startTime);
+  const elapsedSec = Math.floor((now.getTime() - start.getTime()) / 1000);
+  const plannedSec = plannedDurationMinutes * 60;
+  const remSec = plannedSec - elapsedSec;
+  if (remSec <= 0) return "HABIS";
+  const h = Math.floor(remSec / 3600).toString().padStart(2, "0");
+  const m = Math.floor((remSec % 3600) / 60).toString().padStart(2, "0");
+  const s = (remSec % 60).toString().padStart(2, "0");
+  return `${h}:${m}:${s}`;
+}
+
 const startSchema = z.object({
   psUnitId: z.coerce.number().min(1, "Pilih PS unit"),
   rfidCode: z.string().optional(),
   guestName: z.string().optional(),
+  plannedDurationHours: z.coerce.number().min(0).optional(),
 }).refine(d => d.rfidCode || d.guestName, { message: "Masukkan kode RFID atau nama tamu", path: ["guestName"] });
 type StartForm = z.infer<typeof startSchema>;
 
@@ -72,7 +87,7 @@ export default function Sessions() {
 
   const startForm = useForm<StartForm>({
     resolver: zodResolver(startSchema),
-    defaultValues: { psUnitId: 0, rfidCode: "", guestName: "" },
+    defaultValues: { psUnitId: 0, rfidCode: "", guestName: "", plannedDurationHours: 0 },
   });
 
   const endForm = useForm<EndForm>({
@@ -110,11 +125,15 @@ export default function Sessions() {
   });
 
   function onStartSubmit(values: StartForm) {
+    const plannedDurationMinutes = values.plannedDurationHours && values.plannedDurationHours > 0
+      ? Math.round(values.plannedDurationHours * 60)
+      : undefined;
     createMutation.mutate({
       data: {
         psUnitId: values.psUnitId,
         rfidCode: values.rfidCode || undefined,
         guestName: values.guestName || undefined,
+        plannedDurationMinutes,
       },
     });
   }
@@ -165,6 +184,14 @@ export default function Sessions() {
                   </div>
                   <div className="text-right flex-shrink-0">
                     <div className="font-mono text-primary font-bold text-lg" data-testid={`timer-${session.id}`}>{elapsed(session.startTime)}</div>
+                    {session.plannedDurationMinutes ? (() => {
+                      const rem = remaining(session.startTime, session.plannedDurationMinutes);
+                      return (
+                        <div className={`text-xs font-mono font-semibold ${rem === "HABIS" ? "text-red-400 animate-pulse" : "text-yellow-400"}`}>
+                          {rem === "HABIS" ? "⏰ WAKTU HABIS" : `sisa ${rem}`}
+                        </div>
+                      );
+                    })() : null}
                     <div className="text-red-300 font-semibold" data-testid={`amount-${session.id}`}>{formatRupiah(session.currentAmount)}</div>
                     <div className="text-xs text-muted-foreground">{formatRupiah(session.hourlyRate)}/jam</div>
                   </div>
@@ -275,6 +302,23 @@ export default function Sessions() {
                 <FormItem>
                   <FormLabel>Nama Tamu (jika bukan member)</FormLabel>
                   <FormControl><Input {...field} placeholder="Masukkan nama tamu..." data-testid="input-guest-name" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={startForm.control} name="plannedDurationHours" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Durasi Bermain (jam)</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      placeholder="Contoh: 1, 1.5, 2 (opsional)"
+                      data-testid="input-planned-duration"
+                    />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground">Kosongkan jika durasi tidak ditentukan</p>
                   <FormMessage />
                 </FormItem>
               )} />

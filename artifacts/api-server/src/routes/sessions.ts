@@ -31,6 +31,7 @@ async function formatSession(session: typeof sessionsTable.$inferSelect) {
     guestName: session.guestName,
     startTime: session.startTime.toISOString(),
     endTime: session.endTime?.toISOString() || null,
+    plannedDurationMinutes: session.plannedDurationMinutes ?? null,
     durationMinutes: session.durationMinutes,
     amount: session.amount ? Number(session.amount) : null,
     paymentMethod: session.paymentMethod,
@@ -98,6 +99,11 @@ router.get("/sessions/active", async (_req, res) => {
     const hourlyRate = Number(unit?.hourlyRate || 0);
     const currentAmount = (elapsedMinutes / 60) * hourlyRate;
 
+    const plannedDurationMinutes = session.plannedDurationMinutes ?? null;
+    const remainingMinutes = plannedDurationMinutes !== null
+      ? Math.max(0, plannedDurationMinutes - elapsedMinutes)
+      : null;
+
     return {
       id: session.id,
       psUnitId: session.psUnitId,
@@ -110,6 +116,8 @@ router.get("/sessions/active", async (_req, res) => {
       elapsedMinutes,
       currentAmount: Math.round(currentAmount),
       hourlyRate,
+      plannedDurationMinutes,
+      remainingMinutes,
     };
   }));
 
@@ -145,6 +153,7 @@ router.post("/sessions", async (req, res) => {
     employeeId: employee.id,
     status: "active",
     startTime: new Date(),
+    plannedDurationMinutes: parsed.data.plannedDurationMinutes ?? null,
   }).returning();
 
   // Update PS unit status

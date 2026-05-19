@@ -21,4 +21,8 @@ export interface ActiveSession {
   elapsedMinutes: number;
   currentAmount: number;
   hourlyRate: number;
+  /** @nullable */
+  plannedDurationMinutes?: number | null;
+  /** @nullable */
+  remainingMinutes?: number | null;
 }

@@ -12,6 +12,7 @@ export const sessionsTable = pgTable("sessions", {
   guestName: text("guest_name"),
   startTime: timestamp("start_time").notNull().defaultNow(),
   endTime: timestamp("end_time"),
+  plannedDurationMinutes: integer("planned_duration_minutes"),
   durationMinutes: integer("duration_minutes"),
   amount: numeric("amount", { precision: 12, scale: 2 }),
   paymentMethod: text("payment_method"),

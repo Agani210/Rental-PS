@@ -266,6 +266,11 @@ export interface SessionInput {
   memberId?: number;
   rfidCode?: string;
   guestName?: string;
+  /**
+     * Durasi bermain yang direncanakan (dalam menit)
+     * @minimum 1
+     */
+  plannedDurationMinutes?: number;
 }
 
 export interface ActiveSession {
@@ -283,6 +288,10 @@ export interface ActiveSession {
   elapsedMinutes: number;
   currentAmount: number;
   hourlyRate: number;
+  /** @nullable */
+  plannedDurationMinutes?: number | null;
+  /** @nullable */
+  remainingMinutes?: number | null;
 }
 
 export type EndSessionInputPaymentMethod = typeof EndSessionInputPaymentMethod[keyof typeof EndSessionInputPaymentMethod];

@@ -30,6 +30,20 @@ function elapsed(startTime: string) {
   return `${h}:${m}:${s}`;
 }
 
+function remaining(startTime: string, plannedDurationMinutes: number | null | undefined) {
+  if (!plannedDurationMinutes) return null;
+  const now = new Date();
+  const start = new Date(startTime);
+  const elapsedSec = Math.floor((now.getTime() - start.getTime()) / 1000);
+  const plannedSec = plannedDurationMinutes * 60;
+  const remSec = plannedSec - elapsedSec;
+  if (remSec <= 0) return "HABIS";
+  const h = Math.floor(remSec / 3600).toString().padStart(2, "0");
+  const m = Math.floor((remSec % 3600) / 60).toString().padStart(2, "0");
+  const s = (remSec % 60).toString().padStart(2, "0");
+  return `${h}:${m}:${s}`;
+}
+
 const registerSchema = z.object({
   name: z.string().min(1, "Nama wajib diisi"),
   phone: z.string().min(1, "No. HP wajib diisi"),
@@ -370,6 +384,14 @@ export default function PublicBoard() {
                   <div className="mt-2 pt-2 border-t border-card-border space-y-0.5">
                     <div className="text-xs text-muted-foreground truncate">{session.memberName || session.guestName || "Tamu"}</div>
                     <div className="text-primary font-mono font-bold text-base">{elapsed(session.startTime)}</div>
+                    {session.plannedDurationMinutes ? (() => {
+                      const rem = remaining(session.startTime, session.plannedDurationMinutes);
+                      return (
+                        <div className={`text-xs font-mono font-semibold ${rem === "HABIS" ? "text-red-400 animate-pulse" : "text-yellow-400"}`}>
+                          {rem === "HABIS" ? "⏰ WAKTU HABIS" : `sisa ${rem}`}
+                        </div>
+                      );
+                    })() : null}
                     <div className="text-red-300 text-sm font-semibold">{formatRupiah(session.currentAmount)}</div>
                   </div>
                 )}
@@ -396,27 +418,40 @@ export default function PublicBoard() {
                     <th className="text-left p-3">Unit</th>
                     <th className="text-left p-3">Pemain</th>
                     <th className="text-left p-3">Mulai</th>
-                    <th className="text-right p-3">Durasi</th>
+                    <th className="text-right p-3">Berjalan</th>
+                    <th className="text-right p-3">Sisa Waktu</th>
                     <th className="text-right p-3">Tagihan</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(activeSessions || []).map(session => (
-                    <tr key={session.id} className="border-b border-card-border last:border-0">
-                      <td className="p-3">
-                        <div className="font-medium text-foreground text-sm">{session.psUnitName}</div>
-                        <div className="text-xs text-muted-foreground">{session.psType}</div>
-                      </td>
-                      <td className="p-3 text-foreground text-sm">{session.memberName || session.guestName || "Tamu"}</td>
-                      <td className="p-3 text-muted-foreground text-sm">{new Date(session.startTime).toLocaleTimeString("id-ID")}</td>
-                      <td className="p-3 text-right">
-                        <span className="font-mono text-primary font-bold">{elapsed(session.startTime)}</span>
-                      </td>
-                      <td className="p-3 text-right">
-                        <span className="text-red-300 font-bold">{formatRupiah(session.currentAmount)}</span>
-                      </td>
-                    </tr>
-                  ))}
+                  {(activeSessions || []).map(session => {
+                    const rem = remaining(session.startTime, session.plannedDurationMinutes);
+                    return (
+                      <tr key={session.id} className="border-b border-card-border last:border-0">
+                        <td className="p-3">
+                          <div className="font-medium text-foreground text-sm">{session.psUnitName}</div>
+                          <div className="text-xs text-muted-foreground">{session.psType}</div>
+                        </td>
+                        <td className="p-3 text-foreground text-sm">{session.memberName || session.guestName || "Tamu"}</td>
+                        <td className="p-3 text-muted-foreground text-sm">{new Date(session.startTime).toLocaleTimeString("id-ID")}</td>
+                        <td className="p-3 text-right">
+                          <span className="font-mono text-primary font-bold">{elapsed(session.startTime)}</span>
+                        </td>
+                        <td className="p-3 text-right">
+                          {rem ? (
+                            <span className={`font-mono font-bold ${rem === "HABIS" ? "text-red-400 animate-pulse" : "text-yellow-400"}`}>
+                              {rem === "HABIS" ? "⏰ HABIS" : rem}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right">
+                          <span className="text-red-300 font-bold">{formatRupiah(session.currentAmount)}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
