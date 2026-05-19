@@ -1,22 +1,35 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: PlayZone PS Rental Management API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: members
+    description: Member management
+  - name: employees
+    description: Employee management
+  - name: ps-units
+    description: PlayStation unit management
+  - name: sessions
+    description: Rental session management
+  - name: billing
+    description: Billing and receipts
+  - name: dashboard
+    description: Dashboard statistics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +37,564 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout current session
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /members:
+    get:
+      operationId: listMembers
+      tags: [members]
+      summary: List all members
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberListResponse"
+    post:
+      operationId: createMember
+      tags: [members]
+      summary: Register a new member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberInput"
+      responses:
+        "201":
+          description: Member created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+
+  /members/{id}:
+    get:
+      operationId: getMember
+      tags: [members]
+      summary: Get member by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Member details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateMember
+      tags: [members]
+      summary: Update member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberUpdate"
+      responses:
+        "200":
+          description: Member updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+    delete:
+      operationId: deleteMember
+      tags: [members]
+      summary: Delete member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Member deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /members/rfid/{rfidCode}:
+    get:
+      operationId: getMemberByRfid
+      tags: [members]
+      summary: Lookup member by RFID code
+      parameters:
+        - name: rfidCode
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Member found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "404":
+          description: Member not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /employees:
+    get:
+      operationId: listEmployees
+      tags: [employees]
+      summary: List all employees
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employee"
+    post:
+      operationId: createEmployee
+      tags: [employees]
+      summary: Create a new employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeInput"
+      responses:
+        "201":
+          description: Employee created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /employees/{id}:
+    get:
+      operationId: getEmployee
+      tags: [employees]
+      summary: Get employee by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Employee details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateEmployee
+      tags: [employees]
+      summary: Update employee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeUpdate"
+      responses:
+        "200":
+          description: Employee updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+    delete:
+      operationId: deleteEmployee
+      tags: [employees]
+      summary: Delete employee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Employee deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /ps-units:
+    get:
+      operationId: listPsUnits
+      tags: [ps-units]
+      summary: List all PS units
+      responses:
+        "200":
+          description: List of PS units
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PsUnit"
+    post:
+      operationId: createPsUnit
+      tags: [ps-units]
+      summary: Add a new PS unit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PsUnitInput"
+      responses:
+        "201":
+          description: PS unit created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PsUnit"
+
+  /ps-units/{id}:
+    get:
+      operationId: getPsUnit
+      tags: [ps-units]
+      summary: Get PS unit by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: PS unit details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PsUnit"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updatePsUnit
+      tags: [ps-units]
+      summary: Update PS unit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PsUnitUpdate"
+      responses:
+        "200":
+          description: PS unit updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PsUnit"
+    delete:
+      operationId: deletePsUnit
+      tags: [ps-units]
+      summary: Delete PS unit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: PS unit deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /ps-units/availability:
+    get:
+      operationId: getPsAvailability
+      tags: [ps-units]
+      summary: Get real-time PS unit availability (public)
+      responses:
+        "200":
+          description: Availability overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PsAvailability"
+
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List rental sessions
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, completed, cancelled]
+        - name: date
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionListResponse"
+    post:
+      operationId: createSession
+      tags: [sessions]
+      summary: Start a new rental session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionInput"
+      responses:
+        "201":
+          description: Session started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+
+  /sessions/active:
+    get:
+      operationId: getActiveSessions
+      tags: [sessions]
+      summary: Get all currently active sessions with real-time billing info
+      responses:
+        "200":
+          description: Active sessions with billing
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActiveSession"
+
+  /sessions/{id}:
+    get:
+      operationId: getSession
+      tags: [sessions]
+      summary: Get session by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sessions/{id}/end:
+    post:
+      operationId: endSession
+      tags: [sessions]
+      summary: End a rental session and generate bill
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EndSessionInput"
+      responses:
+        "200":
+          description: Session ended with receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+
+  /sessions/{id}/receipt:
+    get:
+      operationId: getReceipt
+      tags: [billing]
+      summary: Get receipt for a completed session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Receipt data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard summary statistics
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +602,378 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required: [success]
+
+    LoginInput:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      required: [employee, token]
+      properties:
+        employee:
+          $ref: "#/components/schemas/Employee"
+        token:
+          type: string
+
+    Member:
+      type: object
+      required: [id, name, phone, membershipType, rfidCode, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        rfidCode:
+          type: ["string", "null"]
+        membershipType:
+          type: string
+          enum: [regular, premium, vip]
+        balance:
+          type: number
+        totalSessions:
+          type: integer
+        totalSpent:
+          type: number
+        createdAt:
+          type: string
+
+    MemberInput:
+      type: object
+      required: [name, phone, membershipType]
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        rfidCode:
+          type: string
+        membershipType:
+          type: string
+          enum: [regular, premium, vip]
+
+    MemberUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        rfidCode:
+          type: string
+        membershipType:
+          type: string
+          enum: [regular, premium, vip]
+        balance:
+          type: number
+
+    MemberListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    Employee:
+      type: object
+      required: [id, name, username, role, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        username:
+          type: string
+        role:
+          type: string
+          enum: [admin, staff]
+        createdAt:
+          type: string
+
+    EmployeeInput:
+      type: object
+      required: [name, username, password, role]
+      properties:
+        name:
+          type: string
+        username:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+          enum: [admin, staff]
+
+    EmployeeUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        username:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+          enum: [admin, staff]
+
+    PsUnit:
+      type: object
+      required: [id, name, psType, status, hourlyRate]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        psType:
+          type: string
+          enum: [PS4, PS5]
+        status:
+          type: string
+          enum: [available, occupied, maintenance]
+        hourlyRate:
+          type: number
+        currentSessionId:
+          type: ["integer", "null"]
+        currentMemberName:
+          type: ["string", "null"]
+        sessionStartTime:
+          type: ["string", "null"]
+
+    PsUnitInput:
+      type: object
+      required: [name, psType, hourlyRate]
+      properties:
+        name:
+          type: string
+        psType:
+          type: string
+          enum: [PS4, PS5]
+        hourlyRate:
+          type: number
+
+    PsUnitUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        psType:
+          type: string
+          enum: [PS4, PS5]
+        status:
+          type: string
+          enum: [available, occupied, maintenance]
+        hourlyRate:
+          type: number
+
+    PsAvailability:
+      type: object
+      required: [total, available, occupied, maintenance, units]
+      properties:
+        total:
+          type: integer
+        available:
+          type: integer
+        occupied:
+          type: integer
+        maintenance:
+          type: integer
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/PsUnit"
+
+    Session:
+      type: object
+      required: [id, psUnitId, psUnitName, startTime, status]
+      properties:
+        id:
+          type: integer
+        psUnitId:
+          type: integer
+        psUnitName:
+          type: string
+        psType:
+          type: string
+        memberId:
+          type: ["integer", "null"]
+        memberName:
+          type: ["string", "null"]
+        guestName:
+          type: ["string", "null"]
+        startTime:
+          type: string
+        endTime:
+          type: ["string", "null"]
+        durationMinutes:
+          type: ["integer", "null"]
+        amount:
+          type: ["number", "null"]
+        paymentMethod:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [active, completed, cancelled]
+        employeeId:
+          type: integer
+        employeeName:
+          type: string
+
+    SessionInput:
+      type: object
+      required: [psUnitId]
+      properties:
+        psUnitId:
+          type: integer
+        memberId:
+          type: integer
+        rfidCode:
+          type: string
+        guestName:
+          type: string
+
+    ActiveSession:
+      type: object
+      required: [id, psUnitId, psUnitName, psType, startTime, elapsedMinutes, currentAmount, hourlyRate]
+      properties:
+        id:
+          type: integer
+        psUnitId:
+          type: integer
+        psUnitName:
+          type: string
+        psType:
+          type: string
+        memberId:
+          type: ["integer", "null"]
+        memberName:
+          type: ["string", "null"]
+        guestName:
+          type: ["string", "null"]
+        startTime:
+          type: string
+        elapsedMinutes:
+          type: integer
+        currentAmount:
+          type: number
+        hourlyRate:
+          type: number
+
+    EndSessionInput:
+      type: object
+      required: [paymentMethod]
+      properties:
+        paymentMethod:
+          type: string
+          enum: [cash, transfer, card]
+
+    SessionListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Session"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    Receipt:
+      type: object
+      required: [sessionId, psUnitName, psType, startTime, endTime, durationMinutes, hourlyRate, amount, paymentMethod]
+      properties:
+        sessionId:
+          type: integer
+        psUnitName:
+          type: string
+        psType:
+          type: string
+        memberId:
+          type: ["integer", "null"]
+        memberName:
+          type: ["string", "null"]
+        guestName:
+          type: ["string", "null"]
+        startTime:
+          type: string
+        endTime:
+          type: string
+        durationMinutes:
+          type: integer
+        hourlyRate:
+          type: number
+        amount:
+          type: number
+        paymentMethod:
+          type: string
+        employeeName:
+          type: string
+        receiptNumber:
+          type: string
+
+    DashboardStats:
+      type: object
+      required: [totalMembers, activeSessionsCount, todayRevenue, totalPsUnits, availableUnits, occupiedUnits, todaySessions, monthRevenue]
+      properties:
+        totalMembers:
+          type: integer
+        activeSessionsCount:
+          type: integer
+        todayRevenue:
+          type: number
+        totalPsUnits:
+          type: integer
+        availableUnits:
+          type: integer
+        occupiedUnits:
+          type: integer
+        todaySessions:
+          type: integer
+        monthRevenue:
+          type: number
+        recentSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Session"
