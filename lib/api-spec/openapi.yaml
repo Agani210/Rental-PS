@@ -852,7 +852,7 @@ components:
           type: string
         psType:
           type: string
-          enum: [PS4, PS5]
+          enum: [PS3, PS4, PS5]
         status:
           type: string
           enum: [available, occupied, maintenance]
@@ -873,7 +873,7 @@ components:
           type: string
         psType:
           type: string
-          enum: [PS4, PS5]
+          enum: [PS3, PS4, PS5]
         hourlyRate:
           type: number
 
@@ -884,7 +884,7 @@ components:
           type: string
         psType:
           type: string
-          enum: [PS4, PS5]
+          enum: [PS3, PS4, PS5]
         status:
           type: string
           enum: [available, occupied, maintenance]

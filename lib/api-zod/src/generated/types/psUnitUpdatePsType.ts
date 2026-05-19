@@ -10,6 +10,7 @@ export type PsUnitUpdatePsType = typeof PsUnitUpdatePsType[keyof typeof PsUnitUp
 
 
 export const PsUnitUpdatePsType = {
+  PS3: 'PS3',
   PS4: 'PS4',
   PS5: 'PS5',
 } as const;

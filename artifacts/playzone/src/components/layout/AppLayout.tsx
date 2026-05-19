@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import { Sidebar } from "./Sidebar";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "wouter";
@@ -6,7 +6,13 @@ import { Loader2 } from "lucide-react";
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      setLocation("/login");
+    }
+  }, [isLoading, user, setLocation]);
 
   if (isLoading) {
     return (
@@ -17,7 +23,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }
 
   if (!user) {
-    setLocation("/login");
     return null;
   }
 

@@ -340,7 +340,7 @@ export const DeleteEmployeeResponse = zod.object({
 export const ListPsUnitsResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
-  "psType": zod.enum(['PS4', 'PS5']),
+  "psType": zod.enum(['PS3', 'PS4', 'PS5']),
   "status": zod.enum(['available', 'occupied', 'maintenance']),
   "hourlyRate": zod.number(),
   "currentSessionId": zod.number().nullish(),
@@ -355,7 +355,7 @@ export const ListPsUnitsResponse = zod.array(ListPsUnitsResponseItem)
  */
 export const CreatePsUnitBody = zod.object({
   "name": zod.string(),
-  "psType": zod.enum(['PS4', 'PS5']),
+  "psType": zod.enum(['PS3', 'PS4', 'PS5']),
   "hourlyRate": zod.number()
 })
 
@@ -370,7 +370,7 @@ export const GetPsUnitParams = zod.object({
 export const GetPsUnitResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
-  "psType": zod.enum(['PS4', 'PS5']),
+  "psType": zod.enum(['PS3', 'PS4', 'PS5']),
   "status": zod.enum(['available', 'occupied', 'maintenance']),
   "hourlyRate": zod.number(),
   "currentSessionId": zod.number().nullish(),
@@ -388,7 +388,7 @@ export const UpdatePsUnitParams = zod.object({
 
 export const UpdatePsUnitBody = zod.object({
   "name": zod.string().optional(),
-  "psType": zod.enum(['PS4', 'PS5']).optional(),
+  "psType": zod.enum(['PS3', 'PS4', 'PS5']).optional(),
   "status": zod.enum(['available', 'occupied', 'maintenance']).optional(),
   "hourlyRate": zod.number().optional()
 })
@@ -396,7 +396,7 @@ export const UpdatePsUnitBody = zod.object({
 export const UpdatePsUnitResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
-  "psType": zod.enum(['PS4', 'PS5']),
+  "psType": zod.enum(['PS3', 'PS4', 'PS5']),
   "status": zod.enum(['available', 'occupied', 'maintenance']),
   "hourlyRate": zod.number(),
   "currentSessionId": zod.number().nullish(),
@@ -429,7 +429,7 @@ export const GetPsAvailabilityResponse = zod.object({
   "units": zod.array(zod.object({
   "id": zod.number(),
   "name": zod.string(),
-  "psType": zod.enum(['PS4', 'PS5']),
+  "psType": zod.enum(['PS3', 'PS4', 'PS5']),
   "status": zod.enum(['available', 'occupied', 'maintenance']),
   "hourlyRate": zod.number(),
   "currentSessionId": zod.number().nullish(),

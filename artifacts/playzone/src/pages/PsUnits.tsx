@@ -17,7 +17,7 @@ import { Plus, Edit2, Trash2, MonitorSmartphone, Loader2, Wrench, CheckCircle, P
 
 const psUnitSchema = z.object({
   name: z.string().min(1, "Nama wajib diisi"),
-  psType: z.enum(["PS4", "PS5"]),
+  psType: z.enum(["PS3", "PS4", "PS5"]),
   hourlyRate: z.coerce.number().min(1000, "Tarif minimal Rp 1.000"),
 });
 type PsUnitForm = z.infer<typeof psUnitSchema>;
@@ -201,6 +201,7 @@ export default function PsUnits() {
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl><SelectTrigger data-testid="select-ps-type"><SelectValue /></SelectTrigger></FormControl>
                     <SelectContent>
+                      <SelectItem value="PS3">PS3</SelectItem>
                       <SelectItem value="PS4">PS4</SelectItem>
                       <SelectItem value="PS5">PS5</SelectItem>
                     </SelectContent>
