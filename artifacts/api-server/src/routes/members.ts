@@ -30,6 +30,25 @@ async function getUniqueReferralCode(): Promise<string> {
   throw new Error("Gagal generate kode referral unik");
 }
 
+function generateRfidCode(): string {
+  const digits = "0123456789";
+  let code = "RF";
+  for (let i = 0; i < 8; i++) {
+    code += digits[Math.floor(Math.random() * digits.length)];
+  }
+  return code;
+}
+
+async function getUniqueRfidCode(): Promise<string> {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const code = generateRfidCode();
+    const [existing] = await db.select({ id: membersTable.id })
+      .from(membersTable).where(eq(membersTable.rfidCode, code));
+    if (!existing) return code;
+  }
+  throw new Error("Gagal generate kode RFID unik");
+}
+
 function formatMember(m: typeof membersTable.$inferSelect) {
   return {
     ...m,
@@ -73,33 +92,24 @@ router.get("/members", async (req, res) => {
   });
 });
 
-// Public registration endpoint
-router.post("/members/register", async (req, res) => {
-  const parsed = CreateMemberBody.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Input tidak valid" });
-
-  if (parsed.data.rfidCode) {
-    const [existing] = await db.select().from(membersTable)
-      .where(eq(membersTable.rfidCode, parsed.data.rfidCode));
-    if (existing) return res.status(409).json({ error: "Kode RFID sudah digunakan" });
-  }
-
+async function createMemberFromBody(parsed: { data: { name: string; phone: string; email?: string; rfidCode?: string; membershipType?: string; referralCode?: string } }) {
   // Look up referrer by referral code
   let referredById: number | null = null;
   if (parsed.data.referralCode) {
     const [referrer] = await db.select().from(membersTable)
       .where(eq(membersTable.referralCode, parsed.data.referralCode));
-    if (!referrer) return res.status(404).json({ error: "Kode referral tidak ditemukan" });
+    if (!referrer) throw { status: 404, error: "Kode referral tidak ditemukan" };
     referredById = referrer.id;
   }
 
   const referralCode = await getUniqueReferralCode();
+  const rfidCode = await getUniqueRfidCode();
 
   const [member] = await db.insert(membersTable).values({
     name: parsed.data.name,
     phone: parsed.data.phone,
     email: parsed.data.email ?? null,
-    rfidCode: parsed.data.rfidCode ?? null,
+    rfidCode,
     membershipType: parsed.data.membershipType || "regular",
     balance: "0",
     bonusBalance: "0",
@@ -109,45 +119,34 @@ router.post("/members/register", async (req, res) => {
     referredBy: referredById,
   }).returning();
 
-  return res.status(201).json(formatMember(member));
+  return member;
+}
+
+// Public registration endpoint
+router.post("/members/register", async (req, res) => {
+  const parsed = CreateMemberBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Input tidak valid" });
+
+  try {
+    const member = await createMemberFromBody(parsed);
+    return res.status(201).json(formatMember(member));
+  } catch (e: unknown) {
+    const err = e as { status?: number; error?: string };
+    return res.status(err.status ?? 500).json({ error: err.error ?? "Gagal mendaftarkan member" });
+  }
 });
 
 router.post("/members", async (req, res) => {
   const parsed = CreateMemberBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid input" });
 
-  if (parsed.data.rfidCode) {
-    const [existing] = await db.select().from(membersTable)
-      .where(eq(membersTable.rfidCode, parsed.data.rfidCode));
-    if (existing) return res.status(409).json({ error: "Kode RFID sudah digunakan" });
+  try {
+    const member = await createMemberFromBody(parsed);
+    return res.status(201).json(formatMember(member));
+  } catch (e: unknown) {
+    const err = e as { status?: number; error?: string };
+    return res.status(err.status ?? 500).json({ error: err.error ?? "Gagal menambahkan member" });
   }
-
-  // Look up referrer by referral code
-  let referredById: number | null = null;
-  if (parsed.data.referralCode) {
-    const [referrer] = await db.select().from(membersTable)
-      .where(eq(membersTable.referralCode, parsed.data.referralCode));
-    if (!referrer) return res.status(404).json({ error: "Kode referral tidak ditemukan" });
-    referredById = referrer.id;
-  }
-
-  const referralCode = await getUniqueReferralCode();
-
-  const [member] = await db.insert(membersTable).values({
-    name: parsed.data.name,
-    phone: parsed.data.phone,
-    email: parsed.data.email ?? null,
-    rfidCode: parsed.data.rfidCode ?? null,
-    membershipType: parsed.data.membershipType || "regular",
-    balance: "0",
-    bonusBalance: "0",
-    totalTopUp: "0",
-    isActive: false,
-    referralCode,
-    referredBy: referredById,
-  }).returning();
-
-  return res.status(201).json(formatMember(member));
 });
 
 router.get("/members/rfid/:rfidCode", async (req, res) => {

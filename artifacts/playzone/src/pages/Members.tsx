@@ -450,33 +450,20 @@ export default function Members() {
               <FormField control={form.control} name="email" render={({ field }) => (
                 <FormItem><FormLabel>Email (opsional)</FormLabel><FormControl><Input {...field} data-testid="input-member-email" /></FormControl><FormMessage /></FormItem>
               )} />
-              <FormField control={form.control} name="rfidCode" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Kode RFID (opsional)</FormLabel>
-                  <FormControl>
-                    <div className="relative">
-                      <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                      <Input {...field} className="pl-10 font-mono" placeholder="Scan atau ketik kode RFID" data-testid="input-member-rfid" />
-                    </div>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="membershipType" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Tipe Membership</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl><SelectTrigger data-testid="select-membership-type"><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      <SelectItem value="regular">Regular</SelectItem>
-                      <SelectItem value="premium">Premium</SelectItem>
-                      <SelectItem value="vip">VIP</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              {!editId && (
+              {editId ? (
+                <FormField control={form.control} name="rfidCode" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Kode RFID</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                        <Input {...field} className="pl-10 font-mono" placeholder="Kode RFID kartu member" data-testid="input-member-rfid" />
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              ) : (
                 <FormField control={form.control} name="referralCode" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Kode Referral (opsional)</FormLabel>
@@ -492,14 +479,30 @@ export default function Members() {
                         />
                       </div>
                     </FormControl>
-                    <p className="text-xs text-muted-foreground">Jika diisi, member pemberi referral akan dapat bonus saldo setiap kelipatan 5 member baru yang diaktifkan.</p>
+                    <p className="text-xs text-muted-foreground mt-1">Kode RFID akan dibuat otomatis. Jika ada referral, member lama mendapat bonus setiap kelipatan 5 aktivasi.</p>
                     <FormMessage />
                   </FormItem>
                 )} />
               )}
-              <div className="p-3 bg-orange-400/5 border border-orange-400/20 rounded-lg text-xs text-orange-400">
-                <strong>Info:</strong> Member baru akan berstatus nonaktif. Admin perlu mengaktifkan secara manual agar member bisa login dan referral dihitung.
-              </div>
+              <FormField control={form.control} name="membershipType" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tipe Membership</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl><SelectTrigger data-testid="select-membership-type"><SelectValue /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      <SelectItem value="regular">Regular</SelectItem>
+                      <SelectItem value="premium">Premium</SelectItem>
+                      <SelectItem value="vip">VIP</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              {!editId && (
+                <div className="p-3 bg-orange-400/5 border border-orange-400/20 rounded-lg text-xs text-orange-400">
+                  <strong>Info:</strong> Kode RFID otomatis dibuat. Member baru nonaktif sampai admin mengaktifkan.
+                </div>
+              )}
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>Batal</Button>
                 <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-member">
