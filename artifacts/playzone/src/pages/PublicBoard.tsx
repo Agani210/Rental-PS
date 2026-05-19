@@ -162,7 +162,19 @@ export default function PublicBoard() {
   const activeMap = new Map((activeSessions || []).map(s => [s.psUnitId, s]));
 
   return (
-    <div className="min-h-screen bg-background text-foreground" style={{ fontFamily: "monospace" }}>
+    <div
+      className="min-h-screen text-foreground relative"
+      style={{
+        fontFamily: "monospace",
+        backgroundImage: "url('/spawn-arena-bg.png')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        backgroundAttachment: "fixed",
+      }}
+    >
+      <div className="absolute inset-0 bg-black/75 pointer-events-none" />
+      <div className="relative z-10">
       {/* ─── Header ─── */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-border">
         <div className="flex items-center gap-3">
@@ -570,6 +582,7 @@ export default function PublicBoard() {
           </Form>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }

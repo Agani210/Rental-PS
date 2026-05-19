@@ -14,10 +14,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
     }
   }, [isLoading, user, setLocation]);
 
+  const bgStyle = {
+    backgroundImage: "url('/spawn-arena-bg.png')",
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+    backgroundRepeat: "no-repeat",
+    backgroundAttachment: "fixed",
+  };
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen flex items-center justify-center relative" style={bgStyle}>
+        <div className="absolute inset-0 bg-black/75" />
+        <Loader2 className="w-8 h-8 animate-spin text-primary relative z-10" />
       </div>
     );
   }
@@ -27,9 +36,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="min-h-screen flex relative" style={bgStyle}>
+      <div className="absolute inset-0 bg-black/75" />
       <Sidebar />
-      <main className="flex-1 h-screen overflow-y-auto">
+      <main className="flex-1 h-screen overflow-y-auto relative z-10">
         <div className="p-8 max-w-7xl mx-auto">
           {children}
         </div>
