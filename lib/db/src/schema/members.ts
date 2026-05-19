@@ -14,6 +14,7 @@ export const membersTable = pgTable("members", {
   totalTopUp: numeric("total_top_up", { precision: 12, scale: 2 }).notNull().default("0"),
   totalSessions: integer("total_sessions").notNull().default(0),
   totalSpent: numeric("total_spent", { precision: 12, scale: 2 }).notNull().default("0"),
+  pin: text("pin").notNull().default("1234"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

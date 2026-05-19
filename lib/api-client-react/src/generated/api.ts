@@ -34,8 +34,11 @@ import type {
   ListSessionsParams,
   LoginInput,
   Member,
+  MemberAuthResponse,
   MemberInput,
   MemberListResponse,
+  MemberLoginInput,
+  MemberProfile,
   MemberUpdate,
   PsAvailability,
   PsUnit,
@@ -46,7 +49,8 @@ import type {
   SessionInput,
   SessionListResponse,
   SuccessResponse,
-  TopUpInput
+  TopUpInput,
+  TopupHistoryListResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -2430,3 +2434,86 @@ export function useGetDashboardStats<TData = Awaited<ReturnType<typeof getDashbo
 
 
 
+
+// ─── Member Auth ─────────────────────────────────────────────────────────────
+
+export const memberLogin = async (input: MemberLoginInput, options?: RequestInit): Promise<MemberAuthResponse> => {
+  return customFetch<MemberAuthResponse>(`/api/auth/member-login`, {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(input),
+  });
+};
+
+export const useMemberLogin = <TError = ErrorType<ErrorResponse>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof memberLogin>>, TError, MemberLoginInput, TContext> }
+): UseMutationResult<Awaited<ReturnType<typeof memberLogin>>, TError, MemberLoginInput, TContext> => {
+  return useMutation<Awaited<ReturnType<typeof memberLogin>>, TError, MemberLoginInput, TContext>({
+    mutationFn: (data) => memberLogin(data),
+    ...options?.mutation,
+  });
+};
+
+function getMemberTokenHeader(): Record<string, string> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('member_token') : null;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export const memberLogout = async (options?: RequestInit): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(`/api/auth/member-logout`, {
+    ...options,
+    method: 'POST',
+    headers: { ...getMemberTokenHeader(), ...options?.headers },
+  });
+};
+
+export const useMemberLogout = <TError = ErrorType<ErrorResponse>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof memberLogout>>, TError, void, TContext> }
+): UseMutationResult<Awaited<ReturnType<typeof memberLogout>>, TError, void, TContext> => {
+  return useMutation<Awaited<ReturnType<typeof memberLogout>>, TError, void, TContext>({
+    mutationFn: () => memberLogout(),
+    ...options?.mutation,
+  });
+};
+
+export const getMemberMe = async (options?: RequestInit): Promise<MemberProfile> => {
+  return customFetch<MemberProfile>(`/api/auth/member-me`, {
+    ...options,
+    method: 'GET',
+    headers: { ...getMemberTokenHeader(), ...options?.headers },
+  });
+};
+
+export const getGetMemberMeQueryKey = () => ['member-me'] as const;
+
+export const useGetMemberMe = <TData = Awaited<ReturnType<typeof getMemberMe>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof getMemberMe>>, TError, TData> }
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
+  const { query: queryOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetMemberMeQueryKey();
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMemberMe>>> = ({ signal }) => getMemberMe({ signal });
+  const query = useQuery({ queryKey, queryFn, ...queryOptions }) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey };
+};
+
+export const getMemberTopupHistory = async (memberId: number, options?: RequestInit): Promise<TopupHistoryListResponse> => {
+  return customFetch<TopupHistoryListResponse>(`/api/members/${memberId}/topup-history`, {
+    ...options,
+    method: 'GET',
+    headers: { ...getMemberTokenHeader(), ...options?.headers },
+  });
+};
+
+export const getGetMemberTopupHistoryQueryKey = (memberId: number) => ['member-topup-history', memberId] as const;
+
+export const useGetMemberTopupHistory = <TData = Awaited<ReturnType<typeof getMemberTopupHistory>>, TError = ErrorType<ErrorResponse>>(
+  memberId: number,
+  options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof getMemberTopupHistory>>, TError, TData> }
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
+  const { query: queryOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetMemberTopupHistoryQueryKey(memberId);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMemberTopupHistory>>> = ({ signal }) => getMemberTopupHistory(memberId, { signal });
+  const query = useQuery({ queryKey, queryFn, enabled: !!memberId, ...queryOptions }) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey };
+};

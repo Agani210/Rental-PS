@@ -7,6 +7,8 @@ import NotFound from "@/pages/not-found";
 
 import PublicBoard from "@/pages/PublicBoard";
 import Login from "@/pages/Login";
+import MemberLogin from "@/pages/MemberLogin";
+import MemberPortal from "@/pages/MemberPortal";
 import Dashboard from "@/pages/Dashboard";
 import Members from "@/pages/Members";
 import Employees from "@/pages/Employees";
@@ -42,6 +44,8 @@ function Router() {
     <Switch>
       <Route path="/" component={PublicBoard} />
       <Route path="/login" component={Login} />
+      <Route path="/member-login" component={MemberLogin} />
+      <Route path="/member-portal" component={MemberPortal} />
       <Route path="/sessions/:id/receipt" component={Receipt} />
       
       <Route path="/dashboard">

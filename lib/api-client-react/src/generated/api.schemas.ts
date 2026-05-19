@@ -401,3 +401,28 @@ export const ListSessionsStatus = {
   cancelled: 'cancelled',
 } as const;
 
+export interface MemberLoginInput {
+  phone: string;
+  pin: string;
+}
+
+export interface MemberProfile {
+  id: number;
+  name: string;
+  phone: string;
+  email?: string | null;
+  membershipType: string;
+  balance: number;
+  bonusBalance: number;
+  totalTopUp: number;
+  totalSessions: number;
+  totalSpent: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface MemberAuthResponse {
+  member: MemberProfile;
+  token: string;
+}
+

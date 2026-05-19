@@ -120,7 +120,13 @@ export default function Login() {
           </div>
         </div>
 
-        <div className="text-center mt-6">
+        <div className="text-center mt-6 flex flex-col gap-2">
+          <button
+            onClick={() => setLocation("/member-login")}
+            className="text-primary hover:text-primary/80 text-sm font-medium transition-colors"
+          >
+            Login sebagai Member
+          </button>
           <button
             onClick={() => setLocation("/")}
             className="text-muted-foreground hover:text-primary text-sm transition-colors"
