@@ -20,6 +20,11 @@ export interface MemberSessionHistoryResponse {
   total: number;
 }
 
+function getMemberTokenHeader(): Record<string, string> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("member_token") : null;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export const getMemberSessionHistory = async (id: number): Promise<MemberSessionHistoryResponse> => {
   return customFetch<MemberSessionHistoryResponse>(`/api/members/${id}/session-history`);
 };
@@ -36,6 +41,28 @@ export function useGetMemberSessionHistory(
     queryKey: getMemberSessionHistoryQueryKey(id),
     queryFn: () => getMemberSessionHistory(id),
     enabled: !!(id),
+    ...queryOptions,
+  });
+}
+
+export const getMemberOwnSessionHistory = async (memberId: number): Promise<MemberSessionHistoryResponse> => {
+  return customFetch<MemberSessionHistoryResponse>(`/api/members/${memberId}/session-history`, {
+    headers: getMemberTokenHeader(),
+  });
+};
+
+export const getGetMemberOwnSessionHistoryQueryKey = (memberId: number) =>
+  ["member-session-history", memberId] as const;
+
+export function useGetMemberOwnSessionHistory(
+  memberId: number,
+  options?: { query?: UseQueryOptions<MemberSessionHistoryResponse, Error> }
+) {
+  const { query: queryOptions } = options ?? {};
+  return useQuery<MemberSessionHistoryResponse, Error>({
+    queryKey: getGetMemberOwnSessionHistoryQueryKey(memberId),
+    queryFn: () => getMemberOwnSessionHistory(memberId),
+    enabled: !!(memberId),
     ...queryOptions,
   });
 }

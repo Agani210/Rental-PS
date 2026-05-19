@@ -255,6 +255,7 @@ export default function Members() {
                   <th className="text-left p-4">Tipe</th>
                   <th className="text-right p-4">Saldo</th>
                   <th className="text-right p-4">Saldo Bonus</th>
+                  <th className="text-right p-4">Pengeluaran</th>
                   <th className="text-right p-4">Sesi</th>
                   <th className="text-center p-4">Status</th>
                   <th className="text-center p-4">Aksi</th>
@@ -290,6 +291,13 @@ export default function Members() {
                           <Gift className="w-3 h-3" />
                           {formatRupiah(Number(m.bonusBalance))}
                         </span>
+                      ) : (
+                        <span className="text-muted-foreground text-xs font-normal">—</span>
+                      )}
+                    </td>
+                    <td className="p-4 text-right font-mono font-semibold text-red-400">
+                      {Number(m.totalSpent ?? 0) > 0 ? (
+                        formatRupiah(Number(m.totalSpent))
                       ) : (
                         <span className="text-muted-foreground text-xs font-normal">—</span>
                       )}

@@ -1,10 +1,11 @@
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { useMemberLogout, useGetMemberMe, useGetMemberTopupHistory } from "@workspace/api-client-react";
+import { useGetMemberOwnSessionHistory } from "@workspace/api-client-react";
 import { formatRupiah } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LogOut, Wallet, Gift, History, TrendingUp, Star, User, Phone } from "lucide-react";
+import { LogOut, Wallet, Gift, History, TrendingUp, Star, User, Phone, MonitorSmartphone, ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 
 const BONUS_MILESTONE = 50000;
 const BONUS_PER_MILESTONE = 5000;
@@ -25,8 +26,16 @@ function typeLabel(type: string) {
   return type;
 }
 
+function paymentLabel(method: string | null) {
+  if (method === "saldo") return "Saldo";
+  if (method === "bonus_saldo") return "Saldo Bonus";
+  if (method === "cash") return "Tunai";
+  return method ?? "—";
+}
+
 export default function MemberPortal() {
   const [, setLocation] = useLocation();
+  const [historyTab, setHistoryTab] = useState<"topup" | "spending">("spending");
   const hasToken = Boolean(localStorage.getItem("member_token"));
 
   const { data: member, isLoading } = useGetMemberMe({
@@ -40,7 +49,11 @@ export default function MemberPortal() {
     },
   });
 
-  const { data: historyData, isLoading: historyLoading } = useGetMemberTopupHistory(member?.id ?? 0, {
+  const { data: topupData, isLoading: topupLoading } = useGetMemberTopupHistory(member?.id ?? 0, {
+    query: { enabled: !!member?.id },
+  });
+
+  const { data: sessionData, isLoading: sessionLoading } = useGetMemberOwnSessionHistory(member?.id ?? 0, {
     query: { enabled: !!member?.id },
   });
 
@@ -71,6 +84,10 @@ export default function MemberPortal() {
     : 0;
   const progressPercent = Math.round((progressToNextBonus / BONUS_MILESTONE) * 100);
   const remainingForBonus = BONUS_MILESTONE - progressToNextBonus;
+
+  const totalSpending = sessionData?.data.reduce((sum, s) => sum + (s.amount ?? 0), 0) ?? 0;
+  const saldoSessions = sessionData?.data.filter(s => s.paymentMethod === "saldo" || s.paymentMethod === "bonus_saldo") ?? [];
+  const totalSaldoUsed = saldoSessions.reduce((sum, s) => sum + (s.amount ?? 0), 0);
 
   return (
     <div className="min-h-screen relative" style={bgStyle}>
@@ -159,6 +176,34 @@ export default function MemberPortal() {
             </div>
           </div>
 
+          {/* Spending Summary Cards */}
+          {!isLoading && member && (
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-card/80 backdrop-blur border border-red-500/20 rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-3">
+                  <ArrowDownCircle className="w-4 h-4 text-red-400" />
+                  <span className="text-sm text-muted-foreground font-medium">Total Pengeluaran</span>
+                </div>
+                {sessionLoading ? (
+                  <Skeleton className="h-8 w-28" />
+                ) : (
+                  <p className="text-xl font-bold text-red-400">{formatRupiah(totalSpending)}</p>
+                )}
+              </div>
+              <div className="bg-card/80 backdrop-blur border border-cyan-500/20 rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-3">
+                  <Wallet className="w-4 h-4 text-cyan-400" />
+                  <span className="text-sm text-muted-foreground font-medium">Saldo Terpakai</span>
+                </div>
+                {sessionLoading ? (
+                  <Skeleton className="h-8 w-28" />
+                ) : (
+                  <p className="text-xl font-bold text-cyan-400">{formatRupiah(totalSaldoUsed)}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Bonus Progress */}
           {!isLoading && member && (
             <div className="bg-card/80 backdrop-blur border border-card-border rounded-2xl p-5">
@@ -186,48 +231,144 @@ export default function MemberPortal() {
             </div>
           )}
 
-          {/* Top-up History */}
+          {/* Transaction History */}
           <div className="bg-card/80 backdrop-blur border border-card-border rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-4">
               <History className="w-4 h-4 text-primary" />
-              <span className="text-sm font-medium text-foreground">Riwayat Saldo</span>
+              <span className="text-sm font-medium text-foreground">Riwayat Transaksi</span>
             </div>
 
-            {historyLoading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full" />)}
-              </div>
-            ) : !historyData?.data.length ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <History className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                <p className="text-sm">Belum ada riwayat transaksi</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {historyData.data.map((h) => (
-                  <div key={h.id} className="flex items-center justify-between py-3 border-b border-white/5 last:border-0">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">{typeLabel(h.type)}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(h.createdAt).toLocaleDateString("id-ID", {
-                          day: "numeric", month: "short", year: "numeric",
-                          hour: "2-digit", minute: "2-digit",
-                        })}
-                        {h.employeeName && ` · ${h.employeeName}`}
-                      </p>
-                      {h.note && <p className="text-xs text-muted-foreground italic">{h.note}</p>}
-                    </div>
-                    <div className="text-right">
-                      {h.amount > 0 && (
-                        <p className="text-sm font-bold text-green-400">+{formatRupiah(h.amount)}</p>
-                      )}
-                      {h.bonusAmount > 0 && (
-                        <p className="text-xs font-medium text-primary">+{formatRupiah(h.bonusAmount)} bonus</p>
-                      )}
-                    </div>
+            {/* Tabs */}
+            <div className="flex gap-1 p-1 bg-white/5 rounded-lg mb-4">
+              <button
+                onClick={() => setHistoryTab("spending")}
+                className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
+                  historyTab === "spending"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <ArrowDownCircle className="w-3.5 h-3.5" />
+                Pengeluaran
+              </button>
+              <button
+                onClick={() => setHistoryTab("topup")}
+                className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
+                  historyTab === "topup"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <ArrowUpCircle className="w-3.5 h-3.5" />
+                Top Up & Bonus
+              </button>
+            </div>
+
+            {/* Spending Tab */}
+            {historyTab === "spending" && (
+              <>
+                {sessionLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map(i => <Skeleton key={i} className="h-16 w-full" />)}
                   </div>
-                ))}
-              </div>
+                ) : !sessionData?.data.length ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <MonitorSmartphone className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                    <p className="text-sm">Belum ada riwayat pengeluaran</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {sessionData.data.map((s) => {
+                      const isSaldo = s.paymentMethod === "saldo" || s.paymentMethod === "bonus_saldo";
+                      return (
+                        <div key={s.id} className="flex items-start justify-between py-3 border-b border-white/5 last:border-0 gap-3">
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 mt-0.5">
+                              <MonitorSmartphone className="w-4 h-4 text-primary" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-foreground">{s.psUnitName}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {new Date(s.startTime).toLocaleDateString("id-ID", {
+                                  day: "numeric", month: "short", year: "numeric",
+                                  hour: "2-digit", minute: "2-digit",
+                                })}
+                              </p>
+                              <div className="flex items-center gap-2 mt-1">
+                                <span className="text-xs text-muted-foreground">{s.durationMinutes ?? 0} menit</span>
+                                <span className={`text-xs px-1.5 py-0.5 rounded-full border ${
+                                  isSaldo
+                                    ? "text-cyan-400 border-cyan-400/30 bg-cyan-400/10"
+                                    : "text-muted-foreground border-white/10"
+                                }`}>
+                                  {paymentLabel(s.paymentMethod)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            {s.amount !== null && (
+                              <p className={`text-sm font-bold ${isSaldo ? "text-red-400" : "text-foreground"}`}>
+                                {isSaldo ? "-" : ""}{formatRupiah(s.amount)}
+                              </p>
+                            )}
+                            <p className={`text-xs mt-0.5 ${s.status === "completed" ? "text-green-400" : "text-yellow-400"}`}>
+                              {s.status === "completed" ? "Selesai" : s.status}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Top-Up Tab */}
+            {historyTab === "topup" && (
+              <>
+                {topupLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full" />)}
+                  </div>
+                ) : !topupData?.data.length ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <History className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                    <p className="text-sm">Belum ada riwayat top up</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {topupData.data.map((h) => (
+                      <div key={h.id} className="flex items-start justify-between py-3 border-b border-white/5 last:border-0 gap-3">
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <div className="w-8 h-8 rounded-lg bg-green-400/10 border border-green-400/20 flex items-center justify-center shrink-0 mt-0.5">
+                            <ArrowUpCircle className="w-4 h-4 text-green-400" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-foreground">{typeLabel(h.type)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(h.createdAt).toLocaleDateString("id-ID", {
+                                day: "numeric", month: "short", year: "numeric",
+                                hour: "2-digit", minute: "2-digit",
+                              })}
+                              {h.employeeName && ` · ${h.employeeName}`}
+                            </p>
+                            {h.note && <p className="text-xs text-muted-foreground italic">{h.note}</p>}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          {h.amount > 0 && (
+                            <p className="text-sm font-bold text-green-400">+{formatRupiah(h.amount)}</p>
+                          )}
+                          {h.bonusAmount > 0 && (
+                            <p className="text-xs font-medium text-primary">+{formatRupiah(h.bonusAmount)} bonus</p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
 
@@ -245,7 +386,15 @@ export default function MemberPortal() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Total Pengeluaran</p>
-                  <p className="font-bold text-foreground">{formatRupiah(member.totalSpent)}</p>
+                  <p className="font-bold text-red-400">{formatRupiah(member.totalSpent)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Total Sesi</p>
+                  <p className="font-bold text-foreground">{member.totalSessions}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Saldo Terpakai</p>
+                  <p className="font-bold text-cyan-400">{formatRupiah(totalSaldoUsed)}</p>
                 </div>
               </div>
             </div>
