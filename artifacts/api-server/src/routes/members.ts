@@ -243,6 +243,36 @@ router.post("/members/:id/add-bonus", async (req, res) => {
   return res.json(formatMember(updated));
 });
 
+// Get session (saldo deduction) history for a member
+router.get("/members/:id/session-history", async (req, res) => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
+
+  const sessions = await db.select().from(sessionsTable)
+    .where(eq(sessionsTable.memberId, id))
+    .orderBy(desc(sessionsTable.startTime))
+    .limit(50);
+
+  const formatted = await Promise.all(sessions.map(async (s) => {
+    const [unit] = await db.select().from(psUnitsTable).where(eq(psUnitsTable.id, s.psUnitId));
+    const [emp] = await db.select().from(employeesTable).where(eq(employeesTable.id, s.employeeId));
+    return {
+      id: s.id,
+      psUnitName: unit?.name || "Unknown",
+      psType: unit?.psType || "PS4",
+      startTime: s.startTime.toISOString(),
+      endTime: s.endTime?.toISOString() || null,
+      durationMinutes: s.durationMinutes,
+      amount: s.amount ? Number(s.amount) : null,
+      paymentMethod: s.paymentMethod,
+      status: s.status,
+      employeeName: emp?.name || "Unknown",
+    };
+  }));
+
+  return res.json({ data: formatted, total: formatted.length });
+});
+
 // Get top-up history for a member
 router.get("/members/:id/topup-history", async (req, res) => {
   const id = Number(req.params.id);

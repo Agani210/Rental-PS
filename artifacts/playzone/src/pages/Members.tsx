@@ -4,6 +4,7 @@ import {
   useCreateMember, useUpdateMember, useDeleteMember,
   useToggleMemberStatus, useTopUpMemberBalance,
   useGetTopupHistory, useAddMemberBonus,
+  useGetMemberSessionHistory,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -18,7 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Edit2, Trash2, CreditCard, Loader2, Wallet, Power, PowerOff, Gift, History, ChevronRight } from "lucide-react";
+import { Plus, Search, Edit2, Trash2, CreditCard, Loader2, Wallet, Power, PowerOff, Gift, History, MonitorSmartphone, ArrowDownCircle } from "lucide-react";
 
 const BONUS_MILESTONE = 50000;
 const BONUS_PER_MILESTONE = 5000;
@@ -80,6 +81,7 @@ export default function Members() {
   const [topUpId, setTopUpId] = useState<number | null>(null);
   const [bonusId, setBonusId] = useState<number | null>(null);
   const [historyId, setHistoryId] = useState<number | null>(null);
+  const [historyTab, setHistoryTab] = useState<"topup" | "sessions">("topup");
   const [topUpAmount, setTopUpAmount] = useState(0);
 
   const { data, isLoading } = useListMembers(
@@ -88,6 +90,11 @@ export default function Members() {
   );
 
   const { data: historyData, isLoading: historyLoading } = useGetTopupHistory(
+    historyId ?? 0,
+    { query: { enabled: !!historyId } }
+  );
+
+  const { data: sessionHistoryData, isLoading: sessionHistoryLoading } = useGetMemberSessionHistory(
     historyId ?? 0,
     { query: { enabled: !!historyId } }
   );
@@ -546,52 +553,137 @@ export default function Members() {
         </DialogContent>
       </Dialog>
 
-      {/* Top-Up History Dialog */}
-      <Dialog open={!!historyId} onOpenChange={() => setHistoryId(null)}>
+      {/* History Dialog (Top-Up + Session Deductions) */}
+      <Dialog open={!!historyId} onOpenChange={() => { setHistoryId(null); setHistoryTab("topup"); }}>
         <DialogContent className="bg-card border-card-border max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <History className="w-5 h-5" />
-              Riwayat Top Up — {historyTarget?.name}
+              Riwayat Transaksi — {historyTarget?.name}
             </DialogTitle>
           </DialogHeader>
-          <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
-            {historyLoading ? (
-              <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
-            ) : !historyData?.data?.length ? (
-              <div className="py-10 text-center text-muted-foreground text-sm">Belum ada riwayat top up</div>
-            ) : (
-              historyData.data.map(h => {
-                const typeInfo = TYPE_LABEL[h.type] || { label: h.type, color: "text-foreground bg-accent border-card-border" };
-                return (
-                  <div key={h.id} className="flex items-start justify-between p-3 rounded-lg bg-accent/20 border border-card-border gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${typeInfo.color}`}>{typeInfo.label}</span>
-                        {h.note && <span className="text-xs text-muted-foreground truncate">· {h.note}</span>}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {h.employeeName && <span>{h.employeeName} · </span>}
-                        {new Date(h.createdAt).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      {h.amount > 0 && (
-                        <div className="text-sm font-semibold text-foreground">+{formatRupiah(h.amount)}</div>
-                      )}
-                      {h.bonusAmount > 0 && (
-                        <div className="text-xs text-yellow-400 font-medium flex items-center gap-1 justify-end">
-                          <Gift className="w-3 h-3" />+{formatRupiah(h.bonusAmount)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-            )}
+
+          {/* Tabs */}
+          <div className="flex gap-1 p-1 bg-accent/30 rounded-lg">
+            <button
+              onClick={() => setHistoryTab("topup")}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
+                historyTab === "topup"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Wallet className="w-3.5 h-3.5" />
+              Top Up & Bonus
+            </button>
+            <button
+              onClick={() => setHistoryTab("sessions")}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
+                historyTab === "sessions"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <ArrowDownCircle className="w-3.5 h-3.5" />
+              Penggunaan Saldo
+            </button>
           </div>
+
+          {/* Top-Up Tab */}
+          {historyTab === "topup" && (
+            <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
+              {historyLoading ? (
+                <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
+              ) : !historyData?.data?.length ? (
+                <div className="py-10 text-center text-muted-foreground text-sm">Belum ada riwayat top up</div>
+              ) : (
+                historyData.data.map(h => {
+                  const typeInfo = TYPE_LABEL[h.type] || { label: h.type, color: "text-foreground bg-accent border-card-border" };
+                  return (
+                    <div key={h.id} className="flex items-start justify-between p-3 rounded-lg bg-accent/20 border border-card-border gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${typeInfo.color}`}>{typeInfo.label}</span>
+                          {h.note && <span className="text-xs text-muted-foreground truncate">· {h.note}</span>}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {h.employeeName && <span>{h.employeeName} · </span>}
+                          {new Date(h.createdAt).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        {h.amount > 0 && (
+                          <div className="text-sm font-semibold text-green-400">+{formatRupiah(h.amount)}</div>
+                        )}
+                        {h.bonusAmount > 0 && (
+                          <div className="text-xs text-yellow-400 font-medium flex items-center gap-1 justify-end">
+                            <Gift className="w-3 h-3" />+{formatRupiah(h.bonusAmount)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* Session Deduction Tab */}
+          {historyTab === "sessions" && (
+            <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
+              {sessionHistoryLoading ? (
+                <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
+              ) : !sessionHistoryData?.data?.length ? (
+                <div className="py-10 text-center text-muted-foreground text-sm">Belum ada riwayat penggunaan saldo</div>
+              ) : (
+                sessionHistoryData.data.map(s => {
+                  const isSaldo = s.paymentMethod === "saldo";
+                  const isBonusSaldo = s.paymentMethod === "bonus_saldo";
+                  return (
+                    <div key={s.id} className="flex items-start justify-between p-3 rounded-lg bg-accent/20 border border-card-border gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <MonitorSmartphone className="w-3.5 h-3.5 text-primary shrink-0" />
+                          <span className="text-sm font-medium text-foreground truncate">{s.psUnitName}</span>
+                          <span className="text-xs text-muted-foreground border border-card-border px-1.5 py-0.5 rounded">{s.psType}</span>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {s.employeeName} · {new Date(s.startTime).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                        </div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-xs text-muted-foreground">{s.durationMinutes ?? 0} menit</span>
+                          {(isSaldo || isBonusSaldo) ? (
+                            <span className="text-xs px-1.5 py-0.5 rounded-full border text-cyan-400 border-cyan-400/30 bg-cyan-400/10">
+                              {isBonusSaldo ? "Saldo Bonus" : "Saldo"}
+                            </span>
+                          ) : s.paymentMethod ? (
+                            <span className="text-xs px-1.5 py-0.5 rounded-full border text-muted-foreground border-card-border capitalize">
+                              {s.paymentMethod}
+                            </span>
+                          ) : null}
+                          <span className={`text-xs px-1.5 py-0.5 rounded-full border ${
+                            s.status === "completed"
+                              ? "text-green-400 border-green-400/30 bg-green-400/10"
+                              : "text-yellow-400 border-yellow-400/30 bg-yellow-400/10"
+                          }`}>{s.status === "completed" ? "Selesai" : s.status}</span>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        {s.amount !== null && (
+                          <div className={`text-sm font-semibold ${isSaldo || isBonusSaldo ? "text-red-400" : "text-foreground"}`}>
+                            {isSaldo || isBonusSaldo ? "-" : ""}{formatRupiah(s.amount)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
           <DialogFooter>
-            <Button variant="outline" onClick={() => setHistoryId(null)}>Tutup</Button>
+            <Button variant="outline" onClick={() => { setHistoryId(null); setHistoryTab("topup"); }}>Tutup</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
